@@ -33,6 +33,19 @@ Elo targets are approximate. Even the lowest Stockfish setting can be difficult.
 Suggestions and mistake rewinds are finite analyses, not guaranteed winning moves.
 Games end automatically on threefold repetition and the fifty-move rule.
 
+## Try on your phone
+
+Open this repository's **Releases** page in your Android browser and download
+the `.apk` test build. Allow installation from that browser if Android requests
+it, then open Midnight Chess. You do not need Android Studio or Copilot installed.
+The universal APK is about 110 MB because it includes Stockfish's network.
+After installing, airplane mode can be used to verify offline play and training.
+
+Pre-releases are debug-signed test builds for 64-bit Android phones, not Play
+Store releases. Test signing keys can differ between CI builds; Android may
+require uninstalling an earlier test build, which also removes its saved game.
+Share the PGN before uninstalling if you want to keep a game.
+
 ## Build and test
 
 Requires JDK 17, Android SDK 36, NDK 28.2.13676358, CMake 3.22.1, and Python 3.

@@ -171,7 +171,8 @@ private fun SelectionText(text: String) {
 @Composable
 fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Modifier) {
     val board = remember(vm.state.moves) { vm.board }
-    val computerTurn = vm.state.computer && (board.sideToMove == Side.WHITE) != vm.state.humanWhite && !board.finished
+    val finished = remember(board) { board.finished }
+    val computerTurn = vm.state.computer && (board.sideToMove == Side.WHITE) != vm.state.humanWhite && !finished
     val lastWhite = vm.state.moves.filterIndexed { index, _ -> index % 2 == 0 }.lastOrNull()
     val lastBlack = vm.state.moves.filterIndexed { index, _ -> index % 2 == 1 }.lastOrNull()
     val last = vm.state.moves.lastOrNull()
@@ -206,7 +207,7 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                 selected = vm.selected == square
                                 role = Role.Button
                             }
-                            .clickable(enabled = !board.finished && !computerTurn) { vm.tap(square) },
+                            .clickable(enabled = !finished && !computerTurn) { vm.tap(square) },
                             contentAlignment = Alignment.Center) {
                             if (piece != Piece.NONE) PieceDrawing(piece, Modifier.fillMaxSize(.88f))
                             Canvas(Modifier.fillMaxSize()) {
@@ -314,8 +315,8 @@ fun Controls(vm: ChessViewModel, palette: BoardPalette, showDialog: (String) -> 
             Text("${vm.state.hints.time} ms · Depth ${vm.state.hints.depth}", style = MaterialTheme.typography.bodySmall)
             if (!vm.state.computer) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Reset for")
-                FilterChip(vm.resetWhite, { vm.resetWhite = true }, label = { Text("White") }, modifier = Modifier.padding(start = 8.dp))
-                FilterChip(!vm.resetWhite, { vm.resetWhite = false }, label = { Text("Black") }, modifier = Modifier.padding(start = 8.dp))
+                FilterChip(vm.resetWhite, { vm.resetWhite = true }, label = { Text("White") }, enabled = vm.busy == null, modifier = Modifier.padding(start = 8.dp))
+                FilterChip(!vm.resetWhite, { vm.resetWhite = false }, label = { Text("Black") }, enabled = vm.busy == null, modifier = Modifier.padding(start = 8.dp))
             }
             Text(vm.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
             if (vm.busy != null) TextButton(onClick = vm::cancel) { Text("Cancel search") }
