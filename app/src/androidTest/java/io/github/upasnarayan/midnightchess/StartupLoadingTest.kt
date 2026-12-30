@@ -3,6 +3,10 @@ package io.github.upasnarayan.midnightchess
 import android.app.Application
 import android.provider.Settings
 import android.os.SystemClock
+import android.graphics.Bitmap
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
@@ -48,20 +52,57 @@ class StartupLoadingTest {
         return vm
     }
 
-    private fun assertRingChangesWithRealFrameClock() {
+    private fun saveEvidence(name: String, bitmap: Bitmap) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val directory = File(context.filesDir, "startup-validation").apply { check(isDirectory || mkdirs()) }
+        File(directory, name).outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        val command = "mkdir -p /sdcard/Download/midnight-startup-validation && " +
+            "run-as ${context.packageName} cat files/startup-validation/$name > /sdcard/Download/midnight-startup-validation/$name"
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+    }
+
+    private fun assertRingChangesWithRealFrameClock(prefix: String) {
         compose.waitUntil(10000) {
             compose.onAllNodesWithTag("loading-spinner", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         val ring = compose.onNodeWithTag("loading-spinner", useUnmergedTree = true)
+        val start = SystemClock.elapsedRealtime()
+        val captures = JSONArray()
+        fun captureScreen(index: Int) {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val elapsed = SystemClock.elapsedRealtime() - start
+            val name = "$prefix-frame-$index-${elapsed}ms.png"
+            val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+            saveEvidence(name, bitmap)
+            captures.put(JSONObject().put("file", name).put("elapsedMs", elapsed)
+                .put("animatorDurationScale", Settings.Global.getFloat(
+                    instrumentation.targetContext.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE)))
+        }
         val first = ring.captureToImage().toPixelMap()
+        captureScreen(1)
         SystemClock.sleep(275)
         val next = ring.captureToImage().toPixelMap()
+        captureScreen(2)
         var changed = 0
         for (y in 0 until first.height) for (x in 0 until first.width) {
             if (first[x, y] != next[x, y]) changed++
         }
         assertTrue("Real startup frames must animate without an injected MotionDurationScale",
             changed > first.width * first.height / 20)
+        SystemClock.sleep(275)
+        captureScreen(3)
+        val report = JSONObject().put("scenario", "Real MainActivity with saved-game restore held by test")
+            .put("device", android.os.Build.MODEL).put("sdk", android.os.Build.VERSION.SDK_INT)
+            .put("injectedMotionScale", false).put("changedRingPixels", changed)
+            .put("totalRingPixels", first.width * first.height).put("frames", captures)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val file = File(instrumentation.targetContext.filesDir, "startup-validation/$prefix-report.json")
+        file.writeText(report.toString(2))
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(
+            "run-as ${instrumentation.targetContext.packageName} cat files/startup-validation/$prefix-report.json " +
+                "> /sdcard/Download/midnight-startup-validation/$prefix-report.json")).use { it.readBytes() }
     }
 
     @Test fun startupAnimatesWhileBackgroundRestoreWaitsThenOpensTheRestoredGame() {
@@ -71,7 +112,7 @@ class StartupLoadingTest {
         try {
             compose.onNodeWithText("Loading game").assertIsDisplayed()
             assertFalse(vm.loaded)
-            assertRingChangesWithRealFrameClock()
+            assertRingChangesWithRealFrameClock("enabled-startup")
             gate.complete(SavedState(computer = false, moves = listOf("e2e4")))
             compose.waitUntil(10000) { vm.loaded }
             compose.onNodeWithTag("game-screen").assertIsDisplayed()
@@ -88,8 +129,10 @@ class StartupLoadingTest {
             compose.onNodeWithText("Loading game").assertIsDisplayed()
             compose.onNodeWithText("Restoring saved game").assertIsDisplayed()
             compose.onNodeWithTag("loading-spinner", useUnmergedTree = true).assertDoesNotExist()
+            saveEvidence("disabled-animations-startup.png",
+                checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()))
             setAnimatorScale(1f)
-            assertRingChangesWithRealFrameClock()
+            assertRingChangesWithRealFrameClock("enabled-during-startup")
             setAnimatorScale(0f)
             compose.waitUntil(10000) {
                 compose.onAllNodesWithTag("loading-spinner", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
