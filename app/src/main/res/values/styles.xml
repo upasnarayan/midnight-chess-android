@@ -2,7 +2,6 @@
     <style name="Theme.MidnightChess" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowBackground">#141817</item>
         <item name="android:colorAccent">#C5E99A</item>
     </style>

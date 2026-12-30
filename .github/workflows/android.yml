@@ -70,7 +70,11 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_2
-          script: ./gradlew connectedDebugAndroidTest -Pandroid.injected.build.abi=x86_64 --stacktrace
+          script: |
+            ./gradlew connectedDebugAndroidTest -Pandroid.injected.build.abi=x86_64 --stacktrace
+            adb shell am start -n io.github.upasnarayan.midnightchess/.MainActivity
+            sleep 2
+            adb exec-out screencap -p > app/build/reports/androidTests/device.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

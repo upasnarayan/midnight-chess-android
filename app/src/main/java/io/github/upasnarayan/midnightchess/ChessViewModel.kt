@@ -71,17 +71,18 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
     }
     private fun save() { check(saves.trySend(state).isSuccess) { "Save queue is unavailable." } }
     fun dismissError() { error = null }
-    fun cancel() {
+    private fun invalidateSearch() {
         generation++
         task?.cancel()
         task = null
         busy = null
         hint = null
         mistake = null
-        message = "Search cancelled. Your game has not changed."
     }
+    fun cancel() { invalidateSearch(); message = "Search cancelled. Your game has not changed." }
     fun newGame(computer: Boolean, white: Boolean, settings: EngineSettings) {
-        cancel()
+        invalidateSearch()
+        message = "Select Suggest move for a Stockfish recommendation."
         promotion = emptyList()
         selected = null
         state = state.copy(computer = computer, humanWhite = white, flipped = computer && !white,
@@ -100,7 +101,8 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleLegalHints(value: Boolean) { state = state.copy(legalHints = value); save() }
     fun undo() {
         if (state.moves.isEmpty()) return
-        cancel()
+        invalidateSearch()
+        message = "Move undone."
         promotion = emptyList()
         selected = null
         var moves = state.moves.dropLast(1)
@@ -123,7 +125,8 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
     fun promote(move: Move) { if (promotion.contains(move)) { promotion = emptyList(); play(move) } }
     private fun play(move: Move) {
         check(board.legalMoves().contains(move)) { "Illegal move." }
-        cancel()
+        invalidateSearch()
+        message = "Select Suggest move for a Stockfish recommendation."
         state = state.copy(moves = state.moves + move.uci())
         selected = null
         error = null
@@ -131,7 +134,8 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
         scheduleComputer()
     }
     private fun runSearch(label: String, action: suspend (Int) -> Unit) {
-        cancel()
+        invalidateSearch()
+        message = label
         val token = generation
         busy = label
         task = viewModelScope.launch {
@@ -203,7 +207,7 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissMistake() { mistake = null; message = "Reset cancelled. Your game has not changed." }
     fun confirmReset() {
         val reset = mistake ?: return
-        cancel()
+        invalidateSearch()
         state = state.copy(moves = state.moves.take(reset.index))
         hint = reset.suggested
         selected = null

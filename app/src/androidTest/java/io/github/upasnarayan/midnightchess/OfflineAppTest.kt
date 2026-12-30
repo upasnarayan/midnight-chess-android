@@ -4,11 +4,15 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.lifecycle.ViewModelProvider
+import androidx.core.graphics.ColorUtils
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.github.bhlangonijr.chesslib.Square
 
 @RunWith(AndroidJUnit4::class)
 class OfflineAppTest {
@@ -42,6 +46,50 @@ class OfflineAppTest {
         compose.activityRule.scenario.recreate()
         compose.waitUntil(10000) {
             compose.onAllNodesWithContentDescription("e4, White pawn").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun computerRepliesAndTrainingRemainIndependentOfOpponentSettings() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle {
+            vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java]
+        }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle {
+            vm.newGame(true, true, EngineSettings(time = 100))
+            vm.tap(Square.E2)
+            vm.tap(Square.E4)
+        }
+        compose.waitUntil(15000) { vm.state.moves.size == 2 && vm.busy == null }
+        compose.runOnIdle {
+            assertFalse(vm.computerTurn)
+            vm.setHints(HintSettings(150, 4))
+            vm.suggest()
+        }
+        compose.waitUntil(15000) { vm.hint != null && vm.busy == null }
+        compose.runOnIdle {
+            assertEquals(2, vm.state.moves.size)
+            assertEquals(100, vm.state.engine.time)
+            assertEquals(150, vm.state.hints.time)
+            assertTrue(vm.board.legalMoves().any { it.uci() == vm.hint })
+            vm.undo()
+            assertTrue(vm.state.moves.isEmpty())
+            vm.newGame(false, true, EngineSettings())
+        }
+    }
+
+    @Test fun noInternetPermissionAndReadableCustomColors() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        @Suppress("DEPRECATION")
+        val permissions = context.packageManager.getPackageInfo(context.packageName,
+            android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        assertFalse(permissions.contains("android.permission.INTERNET"))
+        for (hex in listOf("#000000", "#ffffff", "#0000ff", "#ff0000", "#00ff00", "#123456", "#808080")) {
+            val palette = boardPalette(hex)
+            assertTrue(ColorUtils.calculateContrast(palette.accent.toArgb(), palette.panel.toArgb()) >= 4.5)
+            for (square in listOf(palette.light, palette.dark, palette.whiteTrail, palette.blackTrail)) {
+                assertTrue(ColorUtils.calculateContrast(0xff141817.toInt(), square.toArgb()) >= 4.5)
+            }
         }
     }
 }
