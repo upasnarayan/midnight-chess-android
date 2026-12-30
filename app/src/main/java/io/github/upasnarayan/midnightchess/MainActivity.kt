@@ -1,8 +1,13 @@
 package io.github.upasnarayan.midnightchess
 
 import android.content.Intent
+import android.animation.ValueAnimator
+import android.database.ContentObserver
 import android.graphics.Paint
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -25,12 +30,16 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
@@ -197,13 +206,29 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
 
 @Composable
 fun LoadingContent() {
-    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    fun systemAnimationsEnabled() =
+        ValueAnimator.areAnimatorsEnabled() &&
+            Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    var animationsEnabled by remember(resolver) { mutableStateOf(systemAnimationsEnabled()) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { animationsEnabled = systemAnimationsEnabled() }
+        }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        animationsEnabled = systemAnimationsEnabled()
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    val compositionMotion = rememberCoroutineScope().coroutineContext[MotionDurationScale]
+    val animate = animationsEnabled && (compositionMotion?.scaleFactor ?: 1f) > 0f
     Column(horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        if (motionScale > 0f) LoadingIndicator()
+        if (animate) LoadingIndicator()
         Text("Loading game")
-        if (motionScale == 0f) Text("Restoring saved game", style = MaterialTheme.typography.bodySmall)
+        if (!animate) Text("Restoring saved game", style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -288,7 +313,7 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     val last = vm.state.moves.lastOrNull()
     val legal = remember(vm.state.moves, vm.selected) { board.legalMoves().filter { it.from == vm.selected }.map { it.to }.toSet() }
     val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
-    val coordinateGutter = 16.dp * LocalDensity.current.fontScale
+    val coordinateSize = 14.dp * LocalDensity.current.fontScale
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!compact) PlayerLabel(top, vm)
         Column(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard")
@@ -296,10 +321,6 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
             for (row in 0..7) {
                 Row(Modifier.weight(1f)) {
                     val rank = if (vm.state.flipped) row else 7 - row
-                    Text("${rank + 1}", Modifier.width(coordinateGutter).fillMaxHeight()
-                        .wrapContentHeight(Alignment.CenterVertically).testTag("rank-${rank + 1}"),
-                        color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp,
-                        lineHeight = 12.sp, textAlign = TextAlign.Center)
                     for (col in 0..7) {
                         val file = if (vm.state.flipped) 7 - col else col
                         val square = Square.squareAt(rank * 8 + file)
@@ -328,19 +349,28 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                             if (piece != Piece.NONE) PieceDrawing(piece, Modifier.fillMaxSize(.88f))
                             Canvas(Modifier.fillMaxSize()) {
                                 val dark = Color(0xff141817)
+                                val coordinateExtent = coordinateSize.toPx()
+                                val markerArea = Path().apply {
+                                    fillType = PathFillType.EvenOdd
+                                    addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                                    if (col == 0) addRect(androidx.compose.ui.geometry.Rect(0f, 0f, coordinateExtent, coordinateExtent))
+                                    if (row == 7) addRect(androidx.compose.ui.geometry.Rect(
+                                        size.width - coordinateExtent, size.height - coordinateExtent, size.width, size.height))
+                                }
+                                clipPath(markerArea) {
                                 if (trail?.substring(2, 4) == name && !checked)
                                     drawRect(dark, topLeft = androidx.compose.ui.geometry.Offset(2.dp.toPx(), 2.dp.toPx()),
                                         size = size.copy(width = size.width - 4.dp.toPx(), height = size.height - 4.dp.toPx()),
                                         style = Stroke(1.5.dp.toPx()))
                                 if (isHint || vm.selected == square) {
-                                    val inset = 4.dp.toPx()
+                                    val inset = 3.dp.toPx()
                                     val origin = androidx.compose.ui.geometry.Offset(inset, inset)
                                     val frame = androidx.compose.ui.geometry.Size(
                                         (size.width - 2 * inset).coerceAtLeast(0f),
                                         (size.height - 2 * inset).coerceAtLeast(0f))
-                                    drawRect(dark, topLeft = origin, size = frame, style = Stroke(6.dp.toPx()))
+                                    drawRect(dark, topLeft = origin, size = frame, style = Stroke(4.5.dp.toPx()))
                                     drawRect(if (vm.selected == square) palette.accent else palette.suggestion,
-                                        topLeft = origin, size = frame, style = Stroke(3.dp.toPx(),
+                                        topLeft = origin, size = frame, style = Stroke(2.5.dp.toPx(),
                                             pathEffect = if (vm.selected == square)
                                                 PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 4.dp.toPx())) else null))
                                 }
@@ -348,18 +378,18 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                     if (piece == Piece.NONE) drawCircle(dark, radius = size.minDimension * .12f)
                                     else drawCircle(dark, radius = size.minDimension * .43f, style = Stroke(2.dp.toPx()))
                                 }
+                                }
+                            }
+                            if (col == 0) Box(Modifier.align(Alignment.TopStart).size(coordinateSize)
+                                .background(base).testTag("rank-${rank + 1}"), contentAlignment = Alignment.Center) {
+                                Text("${rank + 1}", color = Color(0xff141817), fontSize = 9.sp, lineHeight = 12.sp)
+                            }
+                            if (row == 7) Box(Modifier.align(Alignment.BottomEnd).size(coordinateSize)
+                                .background(base).testTag("file-${'a' + file}"), contentAlignment = Alignment.Center) {
+                                Text("${'a' + file}", color = Color(0xff141817), fontSize = 9.sp, lineHeight = 12.sp)
                             }
                         }
                     }
-                }
-            }
-            Row(Modifier.fillMaxWidth().height(coordinateGutter), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(coordinateGutter))
-                for (col in 0..7) {
-                    val file = 'a' + if (vm.state.flipped) 7 - col else col
-                    Text("$file", Modifier.weight(1f).testTag("file-$file"),
-                        color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp,
-                        lineHeight = 12.sp, textAlign = TextAlign.Center)
                 }
             }
         }

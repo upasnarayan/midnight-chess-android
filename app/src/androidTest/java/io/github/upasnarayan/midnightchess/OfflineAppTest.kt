@@ -260,10 +260,18 @@ class OfflineAppTest {
                         compose.onNodeWithTag("square-$file$rank").fetchSemanticsNode().boundsInRoot
                     }
                 }
-                for (coordinate in ('a'..'h').map { "file-$it" } + (1..8).map { "rank-$it" }) {
-                    val bounds = compose.onNodeWithTag(coordinate).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-                    assertTrue("Coordinate $coordinate overlaps a playable square",
-                        squareBounds.none { it.overlaps(bounds) })
+                val labels = ('a'..'h').map { "file-$it" } + (1..8).map { "rank-$it" }
+                for (coordinate in labels) {
+                    val bounds = compose.onNodeWithTag(coordinate, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                    assertTrue("Coordinate $coordinate must stay inside the original board",
+                        squareBounds.any { it.contains(bounds.topLeft) && it.contains(bounds.bottomRight - Offset(.1f, .1f)) })
+                }
+                val square = compose.onNodeWithTag("square-a1").getUnclippedBoundsInRoot()
+                val frame = board.getUnclippedBoundsInRoot()
+                assertTrue("Coordinates must not shrink or shift the grid",
+                    kotlin.math.abs(((square.right - square.left) * 8 - (frame.right - frame.left - 4.dp)).value) <= 1f)
+                val coordinateImages = labels.associateWith {
+                    compose.onNodeWithTag(it, useUnmergedTree = true).captureToImage().toPixelMap()
                 }
                 val pixels = board.captureToImage().toPixelMap()
                 val color = boardPalette(vm.state.theme).suggestion
@@ -280,10 +288,45 @@ class OfflineAppTest {
                 }
                 assertTrue("Suggestion must be visibly highlighted", highlighted > 100)
                 assertTrue(vm.state.moves.isEmpty())
-                compose.runOnIdle { vm.flip() }
+                compose.runOnIdle { vm.cancel() }
+                for ((coordinate, before) in coordinateImages) {
+                    val after = compose.onNodeWithTag(coordinate, useUnmergedTree = true).captureToImage().toPixelMap()
+                    assertEquals(before.width, after.width)
+                    assertEquals(before.height, after.height)
+                    for (y in 0 until before.height) for (x in 0 until before.width) {
+                        assertEquals("Highlights must not cover $coordinate", before[x, y], after[x, y])
+                    }
+                }
+                if (it == 0) {
+                    compose.runOnIdle { vm.flip(); vm.suggest() }
+                    compose.waitUntil(15000) { vm.hint != null && vm.busy == null }
+                }
             }
             compose.runOnIdle { vm.setHints(HintSettings()); vm.cancel() }
         }
+
+    @Test fun selectedCornerCoordinatesRemainUnchangedWithoutExternalGutters() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
+        for ((flipped, corner, labels) in listOf(
+            Triple(false, Square.A1, listOf("file-a", "rank-1")),
+            Triple(true, Square.H8, listOf("file-h", "rank-8"))
+        )) {
+            if (flipped) compose.runOnIdle { vm.tap(Square.E2); vm.tap(Square.E4); vm.flip() }
+            val before = labels.associateWith { compose.onNodeWithTag(it, useUnmergedTree = true).captureToImage().toPixelMap() }
+            compose.runOnIdle { vm.tap(corner) }
+            assertEquals(corner, vm.selected)
+            for ((label, first) in before) {
+                val next = compose.onNodeWithTag(label, useUnmergedTree = true).captureToImage().toPixelMap()
+                for (y in 0 until first.height) for (x in 0 until first.width) {
+                    assertEquals("Selection must leave $label readable", first[x, y], next[x, y])
+                }
+            }
+            compose.runOnIdle { vm.tap(corner) }
+        }
+    }
 
         private fun assertThemeMenuFits() {
             val dialog = compose.onNodeWithTag("dialog-Color theme").getUnclippedBoundsInRoot()

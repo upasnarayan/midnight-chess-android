@@ -23,7 +23,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-class ChessViewModel(application: Application) : AndroidViewModel(application) {
+class ChessViewModel @JvmOverloads constructor(
+    application: Application,
+    private val restoreSavedState: (suspend () -> SavedState)? = null
+) : AndroidViewModel(application) {
     var state by mutableStateOf(SavedState()); private set
     var loaded by mutableStateOf(false); private set
     var selected by mutableStateOf<Square?>(null); private set
@@ -47,7 +50,8 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 state = withContext(Dispatchers.IO) {
-                    preferences.getString("state", null)?.let { json.decodeFromString<SavedState>(it).validated() } ?: SavedState()
+                    restoreSavedState?.invoke() ?: preferences.getString("state", null)
+                        ?.let { json.decodeFromString<SavedState>(it).validated() } ?: SavedState()
                 }
             } catch (failure: Exception) {
                 Log.e("MidnightChess", "Saved game restore failed", failure)

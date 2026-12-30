@@ -34,15 +34,18 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   custom RGB sliders under an expandable dropdown.
 - Startup uses an animated loading ring that is already visible on its first
   frame, with a Loading game label. If Android animations are disabled, startup
-  shows a text-only loading status instead of a frozen spinner. Saved preferences
+  checks the actual Android animator setting and shows text-only loading status
+  instead of a frozen spinner. Changes to that setting update a visible loading
+  screen immediately. Startup tests use the real activity/frame clock and a
+  pending background restore, not only an isolated spinner. Saved preferences
   are opened off the UI thread. No artificial startup delay is added.
 - Both main action rows use visible themed buttons. Enabled labels and borders
   use the selected accent; disabled actions retain a muted outline.
 - Searches show a progress status without flashing Cancel search buttons.
   New game, undo, or playing another legal move still invalidates pending work.
   Short game-status labels omit terminal periods; descriptions use sentences.
-- File letters and rank numbers have dedicated gutters outside the playable
-  squares, so move, suggestion, and selection highlights cannot cover them.
+- File letters and rank numbers stay inside the board without reducing its size.
+  Thinner highlight borders leave protected gaps around coordinate labels.
 
 All engine code and neural-network data are in the native library. There is no
 INTERNET permission, runtime download, telemetry, account, or remote multiplayer.
