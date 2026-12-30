@@ -1,0 +1,6 @@
+[submodule "engine/stockfish"]
+	path = engine/stockfish
+	url = https://github.com/official-stockfish/Stockfish.git
+[submodule "rules/chesslib"]
+	path = rules/chesslib
+	url = https://github.com/bhlangonijr/chesslib.git

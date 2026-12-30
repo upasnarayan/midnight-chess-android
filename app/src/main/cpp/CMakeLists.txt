@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(midnight_stockfish LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(SF "${CMAKE_CURRENT_SOURCE_DIR}/../../../../engine/stockfish/src")
+file(GLOB SF_SOURCES "${SF}/*.cpp" "${SF}/nnue/*.cpp" "${SF}/nnue/features/*.cpp" "${SF}/syzygy/*.cpp")
+list(FILTER SF_SOURCES EXCLUDE REGEX "/main\\.cpp$")
+add_library(midnight_stockfish SHARED bridge.cpp ${SF_SOURCES})
+target_include_directories(midnight_stockfish PRIVATE "${SF}")
+target_compile_definitions(midnight_stockfish PRIVATE NNUE_EMBEDDING_OFF NDEBUG)
+target_compile_options(midnight_stockfish PRIVATE -O3 -fexceptions -frtti)
+target_link_options(midnight_stockfish PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_libraries(midnight_stockfish android log)
+
