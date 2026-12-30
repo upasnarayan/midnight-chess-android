@@ -93,10 +93,11 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                     }
                     BoxWithConstraints(Modifier.weight(1f)) {
                         val wide = maxWidth >= 700.dp
+                        val boardWidth = (maxHeight - 80.dp).coerceAtLeast(160.dp)
                         if (wide) {
                             Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                    BoardArea(vm, palette, Modifier.widthIn(max = maxHeight - 80.dp).verticalScroll(rememberScrollState()))
+                                    BoardArea(vm, palette, Modifier.widthIn(max = boardWidth).verticalScroll(rememberScrollState()))
                                 }
                                 Controls(vm, palette, { dialog = it }, {
                                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
@@ -122,8 +123,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 }
             }
             vm.error?.let { message ->
-                AlertDialog(onDismissRequest = vm::dismissError, title = { Text("Unable to complete action") },
-                    text = { Text(message) }, confirmButton = { TextButton(onClick = vm::dismissError) { Text("Close") } })
+                AppDialog("Unable to complete action", vm::dismissError) { Text(message) }
             }
             when (dialog) {
                 "new" -> NewGameDialog(vm, onClose = { dialog = null })
@@ -152,7 +152,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                     }
                 }
             }
-            vm.mistake?.let { reset ->
+            vm.mistake?.takeIf { dialog == null }?.let { reset ->
                 AppDialog("Reset to last good move?", vm::dismissMistake) {
                     Text("Return to before ${moveLabel(reset.index, reset.played)}. Stockfish suggests ${reset.san}.")
                     Text("Later moves and the saved game will be replaced. Share the PGN first if you want to keep them.")
