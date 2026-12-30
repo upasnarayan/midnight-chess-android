@@ -31,14 +31,14 @@ class LoadingIndicatorTest {
             }
         }
         compose.mainClock.advanceTimeByFrame()
-        val first = compose.onNodeWithTag("loading-spinner").captureToImage().toPixelMap()
+        val first = compose.onNodeWithTag("loading-spinner", useUnmergedTree = true).captureToImage().toPixelMap()
         var colored = 0
         for (y in 0 until first.height) for (x in 0 until first.width) {
             if (first[x, y].green > .6f && first[x, y].red > .4f && first[x, y].blue < .8f) colored++
         }
         assertTrue("The ring must be visible from its first frame", colored > first.width * first.height / 10)
         compose.mainClock.advanceTimeBy(250)
-        val next = compose.onNodeWithTag("loading-spinner").captureToImage().toPixelMap()
+        val next = compose.onNodeWithTag("loading-spinner", useUnmergedTree = true).captureToImage().toPixelMap()
         var changed = 0
         for (y in 0 until first.height) for (x in 0 until first.width) {
             if (first[x, y] != next[x, y]) changed++

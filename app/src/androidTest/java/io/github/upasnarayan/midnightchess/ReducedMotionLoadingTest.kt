@@ -20,6 +20,6 @@ class ReducedMotionLoadingTest {
         compose.setContent { MaterialTheme { LoadingContent() } }
         compose.onNodeWithText("Loading game").assertIsDisplayed()
         compose.onNodeWithText("Restoring saved game").assertIsDisplayed()
-        compose.onNodeWithTag("loading-spinner").assertDoesNotExist()
+        compose.onNodeWithTag("loading-spinner", useUnmergedTree = true).assertDoesNotExist()
     }
 }

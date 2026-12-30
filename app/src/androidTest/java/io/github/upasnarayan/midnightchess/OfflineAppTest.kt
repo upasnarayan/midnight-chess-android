@@ -322,9 +322,12 @@ class OfflineAppTest {
             }
     }
 
+    private fun dialogNode(label: String, unmerged: Boolean = false) =
+        compose.onNode(hasText(label) and hasAnyAncestor(isDialog()), useUnmergedTree = unmerged)
+
     private fun assertCenteredButton(label: String) {
-        val button = compose.onNodeWithText(label).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
-        val text = compose.onNodeWithText(label, useUnmergedTree = true)
+        val button = dialogNode(label).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+        val text = dialogNode(label, unmerged = true)
         val bounds = text.getUnclippedBoundsInRoot()
         val results = mutableListOf<TextLayoutResult>()
         text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
@@ -339,8 +342,8 @@ class OfflineAppTest {
     private fun assertEqualButtonPair(first: String, second: String) {
         assertCenteredButton(first)
         assertCenteredButton(second)
-        val a = compose.onNodeWithText(first).getUnclippedBoundsInRoot()
-        val b = compose.onNodeWithText(second).getUnclippedBoundsInRoot()
+        val a = dialogNode(first).getUnclippedBoundsInRoot()
+        val b = dialogNode(second).getUnclippedBoundsInRoot()
         assertTrue("Paired buttons must have equal widths",
             kotlin.math.abs(((a.right - a.left) - (b.right - b.left)).value) <= 1f)
         assertTrue("Paired buttons must have equal top and bottom alignment",
@@ -349,7 +352,7 @@ class OfflineAppTest {
 
     private fun assertFullWidthDialogAction(label: String, title: String) {
         assertCenteredButton(label)
-        val button = compose.onNodeWithText(label).getUnclippedBoundsInRoot()
+        val button = dialogNode(label).getUnclippedBoundsInRoot()
         val body = compose.onNodeWithTag("dialog-body-$title").getUnclippedBoundsInRoot()
         assertTrue("Standalone '$label' must align with dialog content",
             kotlin.math.abs((button.left - body.left - 20.dp).value) <= 1f &&
@@ -374,14 +377,14 @@ class OfflineAppTest {
                 assertEqualButtonPair("Suggest move", "Reset to last good move")
                 assertFullWidthDialogAction("Suggestion settings", "Training tools")
                 assertFullWidthDialogAction("How reset works", "Training tools")
-                compose.onNodeWithText("Suggestion settings").performScrollTo().performClick()
+                dialogNode("Suggestion settings").performScrollTo().performClick()
                 assertEqualButtonPair("Default", "Advanced")
                 assertFullWidthDialogAction("Apply settings", "Suggestion settings")
                 compose.onNodeWithContentDescription("Close Suggestion settings").performClick()
                 compose.onNodeWithContentDescription("Close Training tools").performClick()
                 compose.onNodeWithText("New game").performClick()
                 assertEqualButtonPair("Computer", "Local")
-                compose.onNodeWithText("Computer").performScrollTo().performClick()
+                dialogNode("Computer").performScrollTo().performClick()
                 assertEqualButtonPair("White", "Black")
                 assertEqualButtonPair("Default", "Advanced")
                 assertFullWidthDialogAction("Start game", "Start a new game")
