@@ -129,7 +129,9 @@ class OfflineAppTest {
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label, useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-            assertTrue("Control text is clipped", layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
+            assertTrue("Control '$label' text is clipped: ${layouts.map {
+                "size=${it.size}, lines=${it.lineCount}, widthOverflow=${it.didOverflowWidth}, heightOverflow=${it.didOverflowHeight}, constraints=${it.layoutInput.constraints}"
+            }}", layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
         }
         val board = compose.onNodeWithTag("chessboard").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("Board exceeds screen", board.left >= screen.left - 1.dp && board.top >= screen.top - 1.dp &&
