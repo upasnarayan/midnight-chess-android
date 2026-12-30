@@ -92,8 +92,10 @@ class OfflineAppTest {
                 assertTrue(ColorUtils.calculateContrast(0xff141817.toInt(), square.toArgb()) >= 4.5)
             }
         }
+    }
 
-        @Test fun compressedNetworkPreparationIsOfflineAndReused() = runBlocking {
+    @Test fun compressedNetworkPreparationIsOfflineAndReused() {
+        runBlocking {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val file = File(context.filesDir, "stockfish/nn-1a298aa575a0.nnue")
             if (file.exists()) assertTrue(file.delete())
