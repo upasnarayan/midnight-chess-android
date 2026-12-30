@@ -255,6 +255,16 @@ class OfflineAppTest {
                 val expected = listOf(hint.take(2), hint.substring(2, 4)).map { square ->
                     compose.onNodeWithTag("square-$square").fetchSemanticsNode().boundsInRoot.inflate(1f)
                 }
+                val squareBounds = ('a'..'h').flatMap { file ->
+                    (1..8).map { rank ->
+                        compose.onNodeWithTag("square-$file$rank").fetchSemanticsNode().boundsInRoot
+                    }
+                }
+                for (coordinate in ('a'..'h').map { "file-$it" } + (1..8).map { "rank-$it" }) {
+                    val bounds = compose.onNodeWithTag(coordinate).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                    assertTrue("Coordinate $coordinate overlaps a playable square",
+                        squareBounds.none { it.overlaps(bounds) })
+                }
                 val pixels = board.captureToImage().toPixelMap()
                 val color = boardPalette(vm.state.theme).suggestion
                 var highlighted = 0
@@ -381,6 +391,12 @@ class OfflineAppTest {
                     assertEqualButtonPair(pair.first, pair.second)
                 }
                 compose.onNodeWithContentDescription("Close Color theme").performClick()
+                compose.onNodeWithText("About").performClick()
+                assertFullWidthDialogAction("Read licenses", "About Midnight Chess")
+                compose.onNodeWithContentDescription("Close About Midnight Chess").performClick()
+                compose.onNodeWithText("History").performClick()
+                assertFullWidthDialogAction("Share PGN", "Move history")
+                compose.onNodeWithContentDescription("Close Move history").performClick()
             }
         } finally {
             shell("settings put system font_scale $originalFontScale")

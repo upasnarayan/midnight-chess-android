@@ -41,6 +41,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - Searches show a progress status without flashing Cancel search buttons.
   New game, undo, or playing another legal move still invalidates pending work.
   Short game-status labels omit terminal periods; descriptions use sentences.
+- File letters and rank numbers have dedicated gutters outside the playable
+  squares, so move, suggestion, and selection highlights cannot cover them.
 
 All engine code and neural-network data are in the native library. There is no
 INTERNET permission, runtime download, telemetry, account, or remote multiplayer.

@@ -248,10 +248,8 @@ private fun GameStatus(vm: ChessViewModel) {
         Column(Modifier.weight(1f)) {
             Text(vm.busy ?: board.status(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.titleSmall, maxLines = 2)
-            if (vm.busy == null) {
-                val hint = vm.hint
-                Text(if (hint != null) "Suggested: ${hint.take(2)} to ${hint.substring(2, 4)}"
-                    else if (vm.state.computer) "You play ${if (vm.state.humanWhite) "White" else "Black"} · Computer" else "Local two-player",
+            vm.hint?.takeIf { vm.busy == null }?.let { hint ->
+                Text("Suggested: ${hint.take(2)} to ${hint.substring(2, 4)}",
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -290,14 +288,20 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     val last = vm.state.moves.lastOrNull()
     val legal = remember(vm.state.moves, vm.selected) { board.legalMoves().filter { it.from == vm.selected }.map { it.to }.toSet() }
     val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
+    val coordinateGutter = 16.dp * LocalDensity.current.fontScale
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!compact) PlayerLabel(top, vm)
-        Column(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard").border(2.dp, palette.panel).padding(2.dp)) {
+        Column(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard")
+            .background(palette.panel).border(2.dp, palette.panel).padding(2.dp)) {
             for (row in 0..7) {
                 Row(Modifier.weight(1f)) {
+                    val rank = if (vm.state.flipped) row else 7 - row
+                    Text("${rank + 1}", Modifier.width(coordinateGutter).fillMaxHeight()
+                        .wrapContentHeight(Alignment.CenterVertically).testTag("rank-${rank + 1}"),
+                        color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp,
+                        lineHeight = 12.sp, textAlign = TextAlign.Center)
                     for (col in 0..7) {
                         val file = if (vm.state.flipped) 7 - col else col
-                        val rank = if (vm.state.flipped) row else 7 - row
                         val square = Square.squareAt(rank * 8 + file)
                         val name = square.name.lowercase()
                         val piece = board.getPiece(square)
@@ -345,12 +349,17 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                     else drawCircle(dark, radius = size.minDimension * .43f, style = Stroke(2.dp.toPx()))
                                 }
                             }
-                            if (col == 0) Text("${rank + 1}", Modifier.align(Alignment.TopStart).padding(2.dp).background(base),
-                                color = Color(0xff141817), fontSize = 9.sp)
-                            if (row == 7) Text("${'a' + file}", Modifier.align(Alignment.BottomEnd).padding(2.dp).background(base),
-                                color = Color(0xff141817), fontSize = 9.sp)
                         }
                     }
+                }
+            }
+            Row(Modifier.fillMaxWidth().height(coordinateGutter), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(coordinateGutter))
+                for (col in 0..7) {
+                    val file = 'a' + if (vm.state.flipped) 7 - col else col
+                    Text("$file", Modifier.weight(1f).testTag("file-$file"),
+                        color = MaterialTheme.colorScheme.onSurface, fontSize = 9.sp,
+                        lineHeight = 12.sp, textAlign = TextAlign.Center)
                 }
             }
         }
