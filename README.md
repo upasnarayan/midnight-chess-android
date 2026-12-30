@@ -21,6 +21,11 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   discarding moves. Full-strength analysis uses 300 ms/depth 18 per search,
   with a threshold of 100 centipawns. Mate distance changes alone are ignored.
 - Visible top-right close controls on every settings/game dialog.
+- A screen-fitting board with always-visible New game, Training, History,
+  Suggest move, Undo move, and Flip board entry buttons. Theme and About stay
+  in the header. Landscape places the action panel beside the board.
+- Training tools and move history open in dialogs, instead of pushing controls
+  below the screen. Suggestion settings return to Training when closed.
 
 All engine code and neural-network data are in the installed app. There is no
 INTERNET permission, runtime download, telemetry, account, or remote multiplayer.

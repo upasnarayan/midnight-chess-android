@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
@@ -89,38 +91,31 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
             if (!vm.loaded) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else {
-                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("game-screen")) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Midnight Chess", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                         TextButton(onClick = { dialog = "theme" }) { Text("Theme") }
                         TextButton(onClick = { dialog = "about" }) { Text("About") }
                     }
                     BoxWithConstraints(Modifier.weight(1f)) {
-                        val wide = maxWidth >= 700.dp
-                        val boardWidth = (maxHeight - 80.dp).coerceAtLeast(160.dp)
+                        val wide = maxWidth >= 700.dp || (maxWidth >= 480.dp && maxWidth > maxHeight)
                         if (wide) {
-                            Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                    BoardArea(vm, palette, Modifier.widthIn(max = boardWidth).verticalScroll(rememberScrollState()))
+                            Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight(), compact = true)
+                                Column(Modifier.width(250.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                                    GameStatus(vm)
+                                    MainActions(vm, { dialog = it })
+                                    BoardLegend(palette)
                                 }
-                                Controls(vm, palette, { dialog = it }, {
-                                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/x-chess-pgn"
-                                        putExtra(Intent.EXTRA_TEXT, vm.pgn())
-                                        putExtra(Intent.EXTRA_TITLE, "Midnight Chess PGN")
-                                    }, "Share game"))
-                                }, Modifier.width(320.dp).verticalScroll(rememberScrollState()))
                             }
                         } else {
-                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                BoardArea(vm, palette, Modifier.fillMaxWidth())
-                                Controls(vm, palette, { dialog = it }, {
-                                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/x-chess-pgn"
-                                        putExtra(Intent.EXTRA_TEXT, vm.pgn())
-                                    }, "Share game"))
-                                }, Modifier.fillMaxWidth())
+                            val compact = maxHeight < 560.dp * LocalDensity.current.fontScale
+                            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                GameStatus(vm)
+                                FittedBoard(vm, palette, Modifier.weight(1f).fillMaxWidth(), compact)
+                                if (compact) BoardLegend(palette)
+                                MainActions(vm, { dialog = it })
                             }
                         }
                     }
@@ -131,7 +126,19 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
             }
             when (dialog) {
                 "new" -> NewGameDialog(vm, onClose = { dialog = null })
-                "hints" -> HintDialog(vm, onClose = { dialog = null })
+                "training" -> AppDialog("Training tools", { dialog = null }) {
+                    TrainingTools(vm, onSuggest = { vm.suggest(); dialog = null },
+                        onReset = { vm.findMistake(); dialog = null }, onSettings = { dialog = "hints" })
+                }
+                "history" -> AppDialog("Move history", { dialog = null }) {
+                    MoveHistory(vm) {
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type = "application/x-chess-pgn"
+                            putExtra(Intent.EXTRA_TEXT, vm.pgn())
+                        }, "Share game"))
+                    }
+                }
+                "hints" -> HintDialog(vm, onClose = { dialog = "training" })
                 "theme" -> ThemeDialog(vm, onClose = { dialog = null })
                 "about" -> AppDialog("About Midnight Chess", { dialog = null }) {
                     Text("Native Android chess. Play locally or against Stockfish and train offline.")
@@ -173,7 +180,59 @@ private fun SelectionText(text: String) {
 }
 
 @Composable
-fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Modifier) {
+private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier, compact: Boolean = false) {
+    val surround = if (compact) 0.dp else 96.dp * LocalDensity.current.fontScale
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth, (maxHeight - surround).coerceAtLeast(1.dp))
+        BoardArea(vm, palette, Modifier.width(width), compact)
+    }
+}
+
+@Composable
+private fun GameStatus(vm: ChessViewModel) {
+    val board = remember(vm.state.moves) { vm.board }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(vm.busy ?: board.status(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            val hint = vm.hint
+            Text(if (hint != null) "Suggested: ${hint.take(2)} to ${hint.substring(2, 4)}"
+                else if (vm.state.computer) "You play ${if (vm.state.humanWhite) "White" else "Black"} · Stockfish" else "Local two-player",
+                style = MaterialTheme.typography.bodySmall)
+        }
+        if (vm.busy != null) TextButton(onClick = vm::cancel) { Text("Cancel search") }
+        else if (vm.computerTurn) TextButton(onClick = vm::scheduleComputer) { Text("Retry move") }
+    }
+}
+
+@Composable
+private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(onClick = { showDialog("new") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
+                Text("New game", fontSize = 12.sp, maxLines = 1)
+            }
+            OutlinedButton(onClick = vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
+                modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
+                Text("Suggest move", fontSize = 12.sp, maxLines = 1)
+            }
+            OutlinedButton(onClick = { showDialog("history") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
+                Text("History", fontSize = 12.sp, maxLines = 1)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick = vm::undo, enabled = vm.state.moves.isNotEmpty() &&
+                !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1),
+                modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Undo move", fontSize = 12.sp) }
+            TextButton(onClick = vm::flip, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Flip board", fontSize = 12.sp) }
+            TextButton(onClick = { showDialog("training") }, modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(4.dp)) { Text("Training", fontSize = 12.sp) }
+        }
+    }
+}
+
+@Composable
+fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Modifier, compact: Boolean = false) {
     val board = remember(vm.state.moves) { vm.board }
     val finished = remember(board) { board.finished }
     val computerTurn = vm.state.computer && (board.sideToMove == Side.WHITE) != vm.state.humanWhite && !finished
@@ -183,8 +242,8 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     val legal = remember(vm.state.moves, vm.selected) { board.legalMoves().filter { it.from == vm.selected }.map { it.to }.toSet() }
     val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        PlayerLabel(top, vm)
-        Column(Modifier.fillMaxWidth().aspectRatio(1f).border(2.dp, palette.panel).padding(2.dp)) {
+        if (!compact) PlayerLabel(top, vm)
+        Column(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard").border(2.dp, palette.panel).padding(2.dp)) {
             for (row in 0..7) {
                 Row(Modifier.weight(1f)) {
                     for (col in 0..7) {
@@ -243,15 +302,23 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                 }
             }
         }
-        PlayerLabel(top.flip(), vm)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Legend(palette.whiteTrail, "White's last move")
-            Legend(palette.blackTrail, "Black's last move")
-            Legend(palette.suggestion, "Suggested move")
+        if (!compact) {
+            PlayerLabel(top.flip(), vm)
+            BoardLegend(palette)
         }
     }
 }
 
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun BoardLegend(palette: BoardPalette) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Legend(palette.whiteTrail, "White's last move")
+        Legend(palette.blackTrail, "Black's last move")
+        Legend(palette.suggestion, "Suggested move")
+    }
+}
 @Composable
 private fun PlayerLabel(side: Side, vm: ChessViewModel) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
@@ -293,29 +360,16 @@ private fun PieceDrawing(piece: Piece, modifier: Modifier) {
 }
 
 @Composable
-fun Controls(vm: ChessViewModel, palette: BoardPalette, showDialog: (String) -> Unit, share: () -> Unit, modifier: Modifier = Modifier) {
+private fun TrainingTools(vm: ChessViewModel, onSuggest: () -> Unit, onReset: () -> Unit, onSettings: () -> Unit) {
     val board = remember(vm.state.moves) { vm.board }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Section("Game") {
-            Text(vm.busy ?: board.status(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.titleMedium)
-            Text(if (vm.state.computer) "Computer opponent: Stockfish" else "Local two-player", style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { showDialog("new") }, modifier = Modifier.fillMaxWidth()) { Text("New game") }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = vm::undo, enabled = vm.state.moves.isNotEmpty() &&
-                    !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1), modifier = Modifier.weight(1f)) { Text("Undo move") }
-                OutlinedButton(onClick = vm::flip, modifier = Modifier.weight(1f)) { Text("Flip board") }
-            }
-            if (vm.computerTurn && vm.busy == null) OutlinedButton(onClick = vm::scheduleComputer) { Text("Retry computer move") }
-        }
-        Section("Training tools") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !board.finished,
+                OutlinedButton(onClick = onSuggest, enabled = vm.busy == null && !vm.computerTurn && !board.finished,
                     modifier = Modifier.weight(1f)) { Text("Suggest move") }
-                OutlinedButton(onClick = vm::findMistake, enabled = vm.busy == null && !vm.computerTurn && vm.state.moves.isNotEmpty(),
+                OutlinedButton(onClick = onReset, enabled = vm.busy == null && !vm.computerTurn && vm.state.moves.isNotEmpty(),
                     modifier = Modifier.weight(1f)) { Text("Reset to last good move") }
             }
-            TextButton(onClick = { showDialog("hints") }, enabled = vm.busy == null) { Text("Suggestion settings") }
+            TextButton(onClick = onSettings, enabled = vm.busy == null) { Text("Suggestion settings") }
             Text("${vm.state.hints.time} ms · Depth ${vm.state.hints.depth}", style = MaterialTheme.typography.bodySmall)
             if (!vm.state.computer) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Reset for")
@@ -328,11 +382,19 @@ fun Controls(vm: ChessViewModel, palette: BoardPalette, showDialog: (String) -> 
             TextButton(onClick = { help = !help }) { Text("How reset works") }
             if (help) Text("Checks your moves from latest to earliest for a loss of at least one pawn of Stockfish evaluation. Confirm before later moves are removed. A better move is not necessarily a winning move.",
                 style = MaterialTheme.typography.bodySmall)
-        }
-        Section("Move history") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(vm.state.legalHints, vm::toggleLegalHints)
+                Text("Show legal moves", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+            }
+    }
+}
+
+@Composable
+private fun MoveHistory(vm: ChessViewModel, share: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val history = remember(vm.state.moves) { sanHistory(vm.state.moves) }
             if (history.isEmpty()) Text("No moves yet.")
-            else Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState())) {
+            else Column {
                 history.chunked(2).forEachIndexed { index, pair ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Text("${index + 1}.", Modifier.width(36.dp))
@@ -341,23 +403,7 @@ fun Controls(vm: ChessViewModel, palette: BoardPalette, showDialog: (String) -> 
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(vm.state.legalHints, vm::toggleLegalHints)
-                Text("Show legal moves", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
-            }
             OutlinedButton(onClick = share, enabled = history.isNotEmpty()) { Text("Share PGN") }
-        }
-        Text("Offline · Stockfish 19", Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodySmall, color = palette.accent)
-    }
-}
-
-@Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
     }
 }
 

@@ -35,13 +35,13 @@ class OfflineAppTest {
 
     @Test fun localGameAndDialogCloseAreNativeAndPlayable() {
         compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("New game").performScrollTo().performClick()
+        compose.onNodeWithText("New game").assertIsDisplayed().performClick()
         compose.onNodeWithText("Local", useUnmergedTree = true).performClick()
         compose.onNodeWithText("Start game").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("e2, White pawn").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("e4, empty, legal destination").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("e2, White pawn").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("e4, empty, legal destination").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("e4, White pawn").assertExists()
-        compose.onNodeWithText("New game").performScrollTo().performClick()
+        compose.onNodeWithText("New game").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Close Start a new game").performClick()
         compose.onNodeWithContentDescription("e4, White pawn").assertExists()
         compose.activityRule.scenario.recreate()
@@ -111,6 +111,73 @@ class OfflineAppTest {
             assertEquals(modified, file.lastModified())
             assertEquals(length, file.length())
             android.util.Log.i("MidnightChessTest", "Offline model preparation: ${unpackedMs}ms; verified reuse: ${reuseMs}ms")
+        }
+    }
+
+    private fun assertMainControlsFit() {
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
+        val screen = compose.onNodeWithTag("game-screen").fetchSemanticsNode().boundsInRoot
+        val nodes = listOf("New game", "Training", "History", "Suggest move", "Undo move", "Flip board", "Theme", "About")
+            .map { compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode() } +
+            compose.onNodeWithTag("chessboard").assertIsDisplayed().fetchSemanticsNode()
+        for (node in nodes) {
+            val bounds = node.boundsInRoot
+            assertTrue("Control exceeds screen: ${node.config}", bounds.left >= screen.left - 1 &&
+                bounds.top >= screen.top - 1 && bounds.right <= screen.right + 1 && bounds.bottom <= screen.bottom + 1)
+        }
+        val board = compose.onNodeWithTag("chessboard").fetchSemanticsNode().boundsInRoot
+        assertTrue("Board must stay square", kotlin.math.abs(board.width - board.height) <= 2)
+        val config = compose.activity.resources.configuration
+        android.util.Log.i("MidnightChessTest",
+            "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
+    }
+
+    private fun shell(command: String) {
+        val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
+    }
+
+    @Test fun entryButtonsAndBoardFitSmallPortraitAndLandscapeWithoutScrolling() {
+        compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
+        assertMainControlsFit()
+        val density = compose.activity.resources.displayMetrics.density
+        val originalFontScale = compose.activity.resources.configuration.fontScale
+        try {
+            shell("wm size ${(320 * density).toInt()}x${(568 * density).toInt()}")
+            compose.waitUntil(10000) { compose.activity.resources.configuration.screenWidthDp <= 330 }
+            compose.waitForIdle()
+            assertMainControlsFit()
+            compose.onNodeWithText("Training").performClick()
+            compose.onNodeWithText("Reset to last good move").assertIsDisplayed()
+            compose.onNodeWithText("Suggestion settings").assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription("Close Suggestion settings").performClick()
+            compose.onNodeWithContentDescription("Close Training tools").performClick()
+            compose.onNodeWithText("History").performClick()
+            compose.onNodeWithText("Move history").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Close Move history").performClick()
+            assertMainControlsFit()
+            shell("settings put system font_scale 1.3")
+            compose.waitUntil(10000) { compose.activity.resources.configuration.fontScale >= 1.29f }
+            compose.waitForIdle()
+            assertMainControlsFit()
+        } finally {
+            shell("settings put system font_scale $originalFontScale")
+            shell("wm size reset")
+        }
+        compose.activityRule.scenario.onActivity {
+            it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+        try {
+            compose.waitUntil(10000) {
+                val config = compose.activity.resources.configuration
+                config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            }
+            compose.waitForIdle()
+            assertMainControlsFit()
+        } finally {
+            compose.activityRule.scenario.onActivity {
+                it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
         }
     }
 }
