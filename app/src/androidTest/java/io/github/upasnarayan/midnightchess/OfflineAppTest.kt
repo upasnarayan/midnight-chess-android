@@ -325,7 +325,7 @@ class OfflineAppTest {
     private fun dialogNode(label: String, unmerged: Boolean = false) =
         compose.onNode(hasText(label) and hasAnyAncestor(isDialog()), useUnmergedTree = unmerged)
 
-    private fun assertCenteredButton(label: String) {
+    private fun assertCenteredButton(label: String, hasSwatch: Boolean = false) {
         val button = dialogNode(label).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
         val text = dialogNode(label, unmerged = true)
         val bounds = text.getUnclippedBoundsInRoot()
@@ -333,15 +333,17 @@ class OfflineAppTest {
         text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
         assertTrue("Text must fit inside '$label'", bounds.left >= button.left && bounds.right <= button.right &&
             bounds.top >= button.top && bounds.bottom <= button.bottom)
-        assertTrue("Label '$label' must be vertically centered",
-            kotlin.math.abs(((bounds.top + bounds.bottom) / 2 - (button.top + button.bottom) / 2).value) <= 1f)
+        val content = if (hasSwatch) compose.onNodeWithTag("theme-content-$label", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot() else bounds
+        assertTrue("Content '$label' must be vertically centered",
+            kotlin.math.abs(((content.top + content.bottom) / 2 - (button.top + button.bottom) / 2).value) <= 1f)
         assertTrue("Label '$label' must be center-aligned", results.isNotEmpty() &&
             results.all { it.layoutInput.style.textAlign == androidx.compose.ui.text.style.TextAlign.Center })
     }
 
-    private fun assertEqualButtonPair(first: String, second: String) {
-        assertCenteredButton(first)
-        assertCenteredButton(second)
+    private fun assertEqualButtonPair(first: String, second: String, hasSwatch: Boolean = false) {
+        assertCenteredButton(first, hasSwatch)
+        assertCenteredButton(second, hasSwatch)
         val a = dialogNode(first).getUnclippedBoundsInRoot()
         val b = dialogNode(second).getUnclippedBoundsInRoot()
         assertTrue("Paired buttons must have equal widths",
@@ -391,7 +393,7 @@ class OfflineAppTest {
                 compose.onNodeWithContentDescription("Close Start a new game").performClick()
                 compose.onNodeWithText("Theme").performClick()
                 for (pair in listOf("Green" to "Blue", "Rose" to "Amber")) {
-                    assertEqualButtonPair(pair.first, pair.second)
+                    assertEqualButtonPair(pair.first, pair.second, hasSwatch = true)
                 }
                 compose.onNodeWithContentDescription("Close Color theme").performClick()
                 compose.onNodeWithText("About").performClick()

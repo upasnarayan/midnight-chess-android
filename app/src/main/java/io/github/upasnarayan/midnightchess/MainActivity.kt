@@ -627,7 +627,8 @@ private fun ThemeDialog(vm: ChessViewModel, onClose: () -> Unit) {
                     row.forEach { (name, hex) ->
                         OutlinedButton(onClick = { vm.setTheme(hex) }, contentPadding = PaddingValues(4.dp),
                             modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)) {
-                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(Modifier.fillMaxWidth().testTag("theme-content-$name"),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(18.dp).background(Color(android.graphics.Color.parseColor(hex)), RoundedCornerShape(12.dp)))
                                 Text(name, Modifier.fillMaxWidth(), fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
                             }
