@@ -120,20 +120,23 @@ class OfflineAppTest {
     private fun assertMainControlsFit() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val screen = compose.onNodeWithTag("game-screen").getUnclippedBoundsInRoot()
-        val nodes = listOf("New game", "Training", "History", "Suggest move", "Undo move", "Flip board", "Theme", "About")
-            .map { compose.onNodeWithText(it).assertIsDisplayed() }
-        for (node in nodes) {
+        val labels = listOf("New game", "Training", "History", "Suggest move", "Undo move", "Flip board", "Theme", "About")
+        for (label in labels) {
+            val node = compose.onNodeWithText(label).assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue("Control exceeds screen: $bounds", bounds.left >= screen.left - 1.dp &&
                 bounds.top >= screen.top - 1.dp && bounds.right <= screen.right + 1.dp && bounds.bottom <= screen.bottom + 1.dp)
             val layouts = mutableListOf<TextLayoutResult>()
-            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             assertTrue("Control text is clipped", layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
         }
         val board = compose.onNodeWithTag("chessboard").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("Board exceeds screen", board.left >= screen.left - 1.dp && board.top >= screen.top - 1.dp &&
             board.right <= screen.right + 1.dp && board.bottom <= screen.bottom + 1.dp)
-        assertTrue("Board must stay square", kotlin.math.abs(board.width.value - board.height.value) <= .75f)
+        val width = board.right - board.left
+        val height = board.bottom - board.top
+        assertTrue("Board must stay square", kotlin.math.abs(width.value - height.value) <= .75f)
         val config = compose.activity.resources.configuration
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
@@ -167,7 +170,34 @@ class OfflineAppTest {
             compose.waitUntil(10000) { compose.activity.resources.configuration.fontScale >= 1.29f }
             compose.waitForIdle()
             assertMainControlsFit()
+            compose.activityRule.scenario.onActivity {
+                it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            compose.waitUntil(10000) {
+                compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            }
+            compose.waitForIdle()
+            assertMainControlsFit()
+            lateinit var vm: ChessViewModel
+            compose.runOnIdle {
+                vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java]
+                vm.newGame(false, true, EngineSettings())
+                vm.setHints(HintSettings(5000, 64))
+                vm.suggest()
+            }
+            try {
+                compose.onNodeWithText("Cancel search").assertIsDisplayed()
+                assertMainControlsFit()
+            } finally {
+                compose.runOnIdle { vm.cancel(); vm.setHints(HintSettings()) }
+                runBlocking {
+                    Stockfish(InstrumentationRegistry.getInstrumentation().targetContext).prepare()
+                }
+            }
         } finally {
+            compose.activityRule.scenario.onActivity {
+                it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
             shell("settings put system font_scale $originalFontScale")
             shell("wm size reset")
         }
@@ -177,7 +207,7 @@ class OfflineAppTest {
         try {
             compose.waitUntil(10000) {
                 val config = compose.activity.resources.configuration
-                config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && config.screenWidthDp >= 600
             }
             compose.waitForIdle()
             assertMainControlsFit()

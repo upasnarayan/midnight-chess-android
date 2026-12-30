@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,8 +104,10 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                         if (wide) {
                             Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight(), compact = true)
-                                Column(Modifier.width(250.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                                    GameStatus(vm)
+                                Column(Modifier.width(250.dp).fillMaxHeight()) {
+                                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        GameStatus(vm)
+                                    }
                                     MainActions(vm, { dialog = it })
                                     BoardLegend(palette)
                                 }
@@ -196,10 +199,12 @@ private fun GameStatus(vm: ChessViewModel) {
         Column(Modifier.weight(1f)) {
             Text(vm.busy ?: board.status(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.titleSmall, maxLines = 2)
-            val hint = vm.hint
-            Text(if (hint != null) "Suggested: ${hint.take(2)} to ${hint.substring(2, 4)}"
-                else if (vm.state.computer) "You play ${if (vm.state.humanWhite) "White" else "Black"} · Stockfish" else "Local two-player",
-                style = MaterialTheme.typography.bodySmall)
+            if (vm.busy == null) {
+                val hint = vm.hint
+                Text(if (hint != null) "Suggested: ${hint.take(2)} to ${hint.substring(2, 4)}"
+                    else if (vm.state.computer) "You play ${if (vm.state.humanWhite) "White" else "Black"} · Stockfish" else "Local two-player",
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (vm.busy != null) TextButton(onClick = vm::cancel) { Text("Cancel search") }
         else if (vm.computerTurn) TextButton(onClick = vm::scheduleComputer) { Text("Retry move") }
@@ -393,6 +398,7 @@ private fun TrainingTools(vm: ChessViewModel, onSuggest: () -> Unit, onReset: ()
 @Composable
 private fun MoveHistory(vm: ChessViewModel, share: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(vm.board.status())
             val history = remember(vm.state.moves) { sanHistory(vm.state.moves) }
             if (history.isEmpty()) Text("No moves yet.")
             else Column {
