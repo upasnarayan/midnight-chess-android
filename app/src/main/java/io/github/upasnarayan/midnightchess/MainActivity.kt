@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -210,14 +211,14 @@ private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = { showDialog("new") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
-                Text("New game", fontSize = 12.sp, maxLines = 1)
+                Text("New game", fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
             }
             OutlinedButton(onClick = vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
                 modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
-                Text("Suggest move", fontSize = 12.sp, maxLines = 1)
+                Text("Suggest move", fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
             }
             OutlinedButton(onClick = { showDialog("history") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
-                Text("History", fontSize = 12.sp, maxLines = 1)
+                Text("History", fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

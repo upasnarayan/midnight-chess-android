@@ -7,6 +7,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -116,17 +119,21 @@ class OfflineAppTest {
 
     private fun assertMainControlsFit() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
-        val screen = compose.onNodeWithTag("game-screen").fetchSemanticsNode().boundsInRoot
+        val screen = compose.onNodeWithTag("game-screen").getUnclippedBoundsInRoot()
         val nodes = listOf("New game", "Training", "History", "Suggest move", "Undo move", "Flip board", "Theme", "About")
-            .map { compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode() } +
-            compose.onNodeWithTag("chessboard").assertIsDisplayed().fetchSemanticsNode()
+            .map { compose.onNodeWithText(it).assertIsDisplayed() }
         for (node in nodes) {
-            val bounds = node.boundsInRoot
-            assertTrue("Control exceeds screen: ${node.config}", bounds.left >= screen.left - 1 &&
-                bounds.top >= screen.top - 1 && bounds.right <= screen.right + 1 && bounds.bottom <= screen.bottom + 1)
+            val bounds = node.getUnclippedBoundsInRoot()
+            assertTrue("Control exceeds screen: $bounds", bounds.left >= screen.left - 1.dp &&
+                bounds.top >= screen.top - 1.dp && bounds.right <= screen.right + 1.dp && bounds.bottom <= screen.bottom + 1.dp)
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertTrue("Control text is clipped", layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
         }
-        val board = compose.onNodeWithTag("chessboard").fetchSemanticsNode().boundsInRoot
-        assertTrue("Board must stay square", kotlin.math.abs(board.width - board.height) <= 2)
+        val board = compose.onNodeWithTag("chessboard").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("Board exceeds screen", board.left >= screen.left - 1.dp && board.top >= screen.top - 1.dp &&
+            board.right <= screen.right + 1.dp && board.bottom <= screen.bottom + 1.dp)
+        assertTrue("Board must stay square", kotlin.math.abs(board.width.value - board.height.value) <= .75f)
         val config = compose.activity.resources.configuration
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
