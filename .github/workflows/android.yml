@@ -75,8 +75,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           script: |
-            ./gradlew connectedDebugAndroidTest -Pandroid.injected.build.abi=x86_64 --stacktrace
-            adb pull /sdcard/Download/midnight-startup-validation app/build/reports/androidTests/startup-validation
+            bash -c './gradlew connectedDebugAndroidTest -Pandroid.injected.build.abi=x86_64 --stacktrace; result=$?; adb pull /sdcard/Download/midnight-startup-validation app/build/reports/androidTests/startup-validation; evidence=$?; if [ "$result" -ne 0 ]; then exit "$result"; fi; exit "$evidence"'
             adb logcat -d -s MidnightChessTest:I '*:S'
             ./gradlew installDebug -Pandroid.injected.build.abi=x86_64
             adb shell am start -W -n io.github.upasnarayan.midnightchess/.MainActivity

@@ -64,6 +64,12 @@ class StartupLoadingTest {
     }
 
     private fun assertRingChangesWithRealFrameClock(prefix: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        android.util.Log.i("MidnightChessTest", "Startup validation $prefix: Android animator scale=" +
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE) +
+            ", process animatorsEnabled=" + android.animation.ValueAnimator.areAnimatorsEnabled())
+        saveEvidence("$prefix-before-wait.png",
+            checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()))
         compose.waitUntil(10000) {
             compose.onAllNodesWithTag("loading-spinner", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }

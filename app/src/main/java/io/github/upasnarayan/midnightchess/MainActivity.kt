@@ -1,7 +1,6 @@
 package io.github.upasnarayan.midnightchess
 
 import android.content.Intent
-import android.animation.ValueAnimator
 import android.database.ContentObserver
 import android.graphics.Paint
 import android.os.Bundle
@@ -204,8 +203,7 @@ fun LoadingContent() {
     val context = LocalContext.current
     val resolver = context.contentResolver
     fun systemAnimationsEnabled() =
-        ValueAnimator.areAnimatorsEnabled() &&
-            Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     var animationsEnabled by remember(resolver) { mutableStateOf(systemAnimationsEnabled()) }
     DisposableEffect(resolver) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
