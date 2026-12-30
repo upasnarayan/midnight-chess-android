@@ -32,8 +32,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - Suggestion and selection borders stay inset inside their squares, including
   when the board is flipped. Theme presets and the footer stay visible, with
   custom RGB sliders under an expandable dropdown.
-- Startup uses an animated loading ring that is already visible on its first
-  frame, with a Loading game label. If Android animations are disabled, startup
+- Startup uses Android's native indeterminate loading indicator, rather than a
+  custom Compose animation, with a Loading game label. If Android animations are disabled, startup
   checks the actual Android animator setting and shows text-only loading status
   instead of a frozen spinner. Changes to that setting update a visible loading
   screen immediately. Startup tests use the real activity/frame clock and a

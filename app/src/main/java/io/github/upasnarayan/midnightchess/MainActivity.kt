@@ -8,6 +8,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.content.res.ColorStateList
+import android.widget.ProgressBar
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -26,13 +28,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
@@ -46,12 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -221,35 +216,25 @@ fun LoadingContent() {
         animationsEnabled = systemAnimationsEnabled()
         onDispose { resolver.unregisterContentObserver(observer) }
     }
-    val compositionMotion = rememberCoroutineScope().coroutineContext[MotionDurationScale]
-    val animate = animationsEnabled && (compositionMotion?.scaleFactor ?: 1f) > 0f
     Column(horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        if (animate) LoadingIndicator()
+        if (animationsEnabled) LoadingIndicator()
         Text("Loading game")
-        if (!animate) Text("Restoring saved game", style = MaterialTheme.typography.bodySmall)
+        if (!animationsEnabled) Text("Restoring saved game", style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
 fun LoadingIndicator(modifier: Modifier = Modifier.size(48.dp)) {
-    val transition = rememberInfiniteTransition(label = "Loading ring")
-    val rotation by transition.animateFloat(0f, 360f,
-        animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart),
-        label = "Loading rotation")
     val color = MaterialTheme.colorScheme.primary
-    Canvas(modifier.testTag("loading-spinner").semantics {
+    AndroidView(modifier = modifier.testTag("loading-spinner").semantics {
         progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-    }) {
-        val stroke = 4.dp.toPx()
-        val inset = stroke / 2
-        drawCircle(color.copy(alpha = .2f), radius = (size.minDimension - stroke) / 2, style = Stroke(stroke))
-        drawArc(color, rotation - 90, 270f, useCenter = false,
-            topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-            size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-            style = Stroke(stroke, cap = StrokeCap.Round))
-    }
+    }, factory = { context ->
+        ProgressBar(context, null, android.R.attr.progressBarStyleLarge).apply {
+            isIndeterminate = true
+        }
+    }, update = { it.indeterminateTintList = ColorStateList.valueOf(color.toArgb()) })
 }
 
 @Composable

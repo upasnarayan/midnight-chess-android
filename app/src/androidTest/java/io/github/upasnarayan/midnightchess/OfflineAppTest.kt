@@ -266,10 +266,13 @@ class OfflineAppTest {
                     assertTrue("Coordinate $coordinate must stay inside the original board",
                         squareBounds.any { it.contains(bounds.topLeft) && it.contains(bounds.bottomRight - Offset(.1f, .1f)) })
                 }
-                val square = compose.onNodeWithTag("square-a1").getUnclippedBoundsInRoot()
                 val frame = board.getUnclippedBoundsInRoot()
+                val squareWidths = ('a'..'h').map {
+                    val bounds = compose.onNodeWithTag("square-${it}1").getUnclippedBoundsInRoot()
+                    (bounds.right - bounds.left).value
+                }.sum()
                 assertTrue("Coordinates must not shrink or shift the grid",
-                    kotlin.math.abs(((square.right - square.left) * 8 - (frame.right - frame.left - 4.dp)).value) <= 1f)
+                    kotlin.math.abs(squareWidths - (frame.right - frame.left - 4.dp).value) <= 1f)
                 val coordinateImages = labels.associateWith {
                     compose.onNodeWithTag(it, useUnmergedTree = true).captureToImage().toPixelMap()
                 }
