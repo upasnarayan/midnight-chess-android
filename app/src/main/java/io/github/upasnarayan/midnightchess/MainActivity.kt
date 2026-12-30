@@ -1,9 +1,11 @@
 package io.github.upasnarayan.midnightchess
 
 import android.content.Intent
+import android.animation.ValueAnimator
 import android.database.ContentObserver
 import android.graphics.Paint
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -203,16 +205,40 @@ fun LoadingContent() {
     val context = LocalContext.current
     val resolver = context.contentResolver
     fun systemAnimationsEnabled() =
-        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f &&
+            ValueAnimator.areAnimatorsEnabled()
     var animationsEnabled by remember(resolver) { mutableStateOf(systemAnimationsEnabled()) }
     DisposableEffect(resolver) {
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        val handler = Handler(Looper.getMainLooper())
+        val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) { animationsEnabled = systemAnimationsEnabled() }
         }
         resolver.registerContentObserver(
             Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
         animationsEnabled = systemAnimationsEnabled()
-        onDispose { resolver.unregisterContentObserver(observer) }
+        val stopObservingNativeScale: () -> Unit
+        if (Build.VERSION.SDK_INT >= 33) {
+            val listener = ValueAnimator.DurationScaleChangeListener {
+                animationsEnabled = systemAnimationsEnabled()
+            }
+            ValueAnimator.registerDurationScaleChangeListener(listener)
+            stopObservingNativeScale = { ValueAnimator.unregisterDurationScaleChangeListener(listener) }
+        } else {
+            // Older Android versions do not expose the native animator-scale callback.
+            val refresh = object : Runnable {
+                override fun run() {
+                    animationsEnabled = systemAnimationsEnabled()
+                    handler.postDelayed(this, 100)
+                }
+            }
+            handler.post(refresh)
+            stopObservingNativeScale = { handler.removeCallbacks(refresh) }
+        }
+        animationsEnabled = systemAnimationsEnabled()
+        onDispose {
+            resolver.unregisterContentObserver(observer)
+            stopObservingNativeScale()
+        }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),

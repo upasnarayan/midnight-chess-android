@@ -60,7 +60,7 @@ class StartupLoadingTest {
         val command = "mkdir -p /sdcard/Download/midnight-startup-validation && " +
             "run-as ${context.packageName} cat files/startup-validation/$name > /sdcard/Download/midnight-startup-validation/$name"
         android.os.ParcelFileDescriptor.AutoCloseInputStream(
-            instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+            instrumentation.uiAutomation.executeShellCommand("sh -c \"$command\"")).use { it.readBytes() }
     }
 
     private fun assertRingChangesWithRealFrameClock(prefix: String) {
@@ -107,8 +107,8 @@ class StartupLoadingTest {
         val file = File(instrumentation.targetContext.filesDir, "startup-validation/$prefix-report.json")
         file.writeText(report.toString(2))
         android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(
-            "run-as ${instrumentation.targetContext.packageName} cat files/startup-validation/$prefix-report.json " +
-                "> /sdcard/Download/midnight-startup-validation/$prefix-report.json")).use { it.readBytes() }
+            "sh -c \"run-as ${instrumentation.targetContext.packageName} cat files/startup-validation/$prefix-report.json " +
+                "> /sdcard/Download/midnight-startup-validation/$prefix-report.json\"")).use { it.readBytes() }
     }
 
     @Test fun startupAnimatesWhileBackgroundRestoreWaitsThenOpensTheRestoredGame() {
