@@ -171,6 +171,7 @@ private fun SelectionText(text: String) {
 @Composable
 fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Modifier) {
     val board = remember(vm.state.moves) { vm.board }
+    val computerTurn = vm.state.computer && (board.sideToMove == Side.WHITE) != vm.state.humanWhite && !board.finished
     val lastWhite = vm.state.moves.filterIndexed { index, _ -> index % 2 == 0 }.lastOrNull()
     val lastBlack = vm.state.moves.filterIndexed { index, _ -> index % 2 == 1 }.lastOrNull()
     val last = vm.state.moves.lastOrNull()
@@ -205,7 +206,7 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                 selected = vm.selected == square
                                 role = Role.Button
                             }
-                            .clickable(enabled = !board.finished && !vm.computerTurn) { vm.tap(square) },
+                            .clickable(enabled = !board.finished && !computerTurn) { vm.tap(square) },
                             contentAlignment = Alignment.Center) {
                             if (piece != Piece.NONE) PieceDrawing(piece, Modifier.fillMaxSize(.88f))
                             Canvas(Modifier.fillMaxSize()) {
