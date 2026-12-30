@@ -4,7 +4,10 @@ import android.app.Application
 import android.provider.Settings
 import android.os.SystemClock
 import android.graphics.Bitmap
-import java.io.File
+import android.content.ContentValues
+import android.provider.MediaStore
+import java.io.OutputStream
+import androidx.test.filters.SdkSuppress
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.activity.compose.setContent
@@ -19,6 +22,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
+@SdkSuppress(minSdkVersion = 29)
 class StartupLoadingTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private var originalAnimatorScale: String? = null
@@ -52,15 +56,21 @@ class StartupLoadingTest {
         return vm
     }
 
+    private fun saveArtifact(name: String, mime: String, write: (OutputStream) -> Unit) {
+        val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/midnight-startup-validation/")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+        checkNotNull(resolver.openOutputStream(uri)).use(write)
+        check(resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)
+    }
+
     private fun saveEvidence(name: String, bitmap: Bitmap) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val directory = File(context.filesDir, "startup-validation").apply { check(isDirectory || mkdirs()) }
-        File(directory, name).outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-        val command = "mkdir -p /sdcard/Download/midnight-startup-validation && " +
-            "run-as ${context.packageName} cat files/startup-validation/$name > /sdcard/Download/midnight-startup-validation/$name"
-        android.os.ParcelFileDescriptor.AutoCloseInputStream(
-            instrumentation.uiAutomation.executeShellCommand("sh -c \"$command\"")).use { it.readBytes() }
+        saveArtifact(name, "image/png") { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
     private fun assertRingChangesWithRealFrameClock(prefix: String) {
@@ -103,12 +113,7 @@ class StartupLoadingTest {
             .put("device", android.os.Build.MODEL).put("sdk", android.os.Build.VERSION.SDK_INT)
             .put("injectedMotionScale", false).put("changedRingPixels", changed)
             .put("totalRingPixels", first.width * first.height).put("frames", captures)
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val file = File(instrumentation.targetContext.filesDir, "startup-validation/$prefix-report.json")
-        file.writeText(report.toString(2))
-        android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(
-            "sh -c \"run-as ${instrumentation.targetContext.packageName} cat files/startup-validation/$prefix-report.json " +
-                "> /sdcard/Download/midnight-startup-validation/$prefix-report.json\"")).use { it.readBytes() }
+        saveArtifact("$prefix-report.json", "application/json") { it.write(report.toString(2).toByteArray()) }
     }
 
     @Test fun startupAnimatesWhileBackgroundRestoreWaitsThenOpensTheRestoredGame() {
