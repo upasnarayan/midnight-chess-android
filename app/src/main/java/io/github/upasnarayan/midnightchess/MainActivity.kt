@@ -23,9 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -33,6 +35,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -91,7 +99,14 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
     MaterialTheme(colorScheme = scheme) {
         Surface(Modifier.fillMaxSize()) {
             if (!vm.loaded) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                        LoadingIndicator()
+                        Text("Loading game")
+                    }
+                }
             } else {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("game-screen")) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -145,9 +160,9 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 "hints" -> HintDialog(vm, onClose = { dialog = "training" })
                 "theme" -> ThemeDialog(vm, onClose = { dialog = null })
                 "about" -> AppDialog("About Midnight Chess", { dialog = null }) {
-                    Text("Native Android chess. Play locally or against Stockfish and train offline.")
+                    Text("Native Android chess. Play locally or against the computer and train offline.")
                     Text("Version ${BuildConfig.VERSION_NAME}. No accounts, ads, analytics, or internet permission.")
-                    Text("Stockfish 19: GPLv3. Chesslib 1.3.7: Apache 2.0. App source: GPLv3 or later.")
+                    Text("Stockfish 19 Lite (Stockfish.js 19.0.2 native build): GPLv3. Chesslib 1.3.7: Apache 2.0. App source: GPLv3.")
                     SelectionText("https://github.com/upasnarayan/midnight-chess-android")
                     Text("Licenses and corresponding source instructions are bundled with the app.")
                     var licenses by remember { mutableStateOf<String?>(null) }
@@ -179,6 +194,26 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
 }
 
 @Composable
+fun LoadingIndicator(modifier: Modifier = Modifier.size(48.dp)) {
+    val transition = rememberInfiniteTransition(label = "Loading ring")
+    val rotation by transition.animateFloat(0f, 360f,
+        animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart),
+        label = "Loading rotation")
+    val color = MaterialTheme.colorScheme.primary
+    Canvas(modifier.testTag("loading-spinner").semantics {
+        progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+    }) {
+        val stroke = 4.dp.toPx()
+        val inset = stroke / 2
+        drawCircle(color.copy(alpha = .2f), radius = (size.minDimension - stroke) / 2, style = Stroke(stroke))
+        drawArc(color, rotation - 90, 270f, useCenter = false,
+            topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+            size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+            style = Stroke(stroke, cap = StrokeCap.Round))
+    }
+}
+
+@Composable
 private fun SelectionText(text: String) {
     androidx.compose.foundation.text.selection.SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall) }
 }
@@ -202,7 +237,7 @@ private fun GameStatus(vm: ChessViewModel) {
             if (vm.busy == null) {
                 val hint = vm.hint
                 Text(if (hint != null) "Suggested: ${hint.take(2)} to ${hint.substring(2, 4)}"
-                    else if (vm.state.computer) "You play ${if (vm.state.humanWhite) "White" else "Black"} · Stockfish" else "Local two-player",
+                    else if (vm.state.computer) "You play ${if (vm.state.humanWhite) "White" else "Black"} · Computer" else "Local two-player",
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -216,14 +251,14 @@ private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = { showDialog("new") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
-                Text("New game", fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
+                Text("New game", Modifier.fillMaxWidth(), fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
             }
             OutlinedButton(onClick = vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
                 modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
-                Text("Suggest move", fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
+                Text("Suggest move", Modifier.fillMaxWidth(), fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
             }
             OutlinedButton(onClick = { showDialog("history") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
-                Text("History", fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
+                Text("History", Modifier.fillMaxWidth(), fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -270,7 +305,7 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                             (file + rank) % 2 == 0 -> palette.dark
                             else -> palette.light
                         }
-                        Box(Modifier.weight(1f).fillMaxHeight().background(base)
+                        Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().background(base).testTag("square-$name")
                             .semantics(mergeDescendants = true) {
                                 contentDescription = "$name, ${piece.description()}${if (square in legal) ", legal destination" else ""}${if (isHint) ", suggested move" else ""}"
                                 selected = vm.selected == square
@@ -285,23 +320,26 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                     drawRect(dark, topLeft = androidx.compose.ui.geometry.Offset(2.dp.toPx(), 2.dp.toPx()),
                                         size = size.copy(width = size.width - 4.dp.toPx(), height = size.height - 4.dp.toPx()),
                                         style = Stroke(1.5.dp.toPx()))
-                                if (isHint) {
-                                    drawRect(dark, style = Stroke(12.dp.toPx()))
-                                    drawRect(palette.suggestion, style = Stroke(7.dp.toPx()))
-                                }
-                                if (vm.selected == square) {
-                                    drawRect(dark, style = Stroke(12.dp.toPx()))
-                                    drawRect(palette.accent, style = Stroke(7.dp.toPx(),
-                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 4.dp.toPx()))))
+                                if (isHint || vm.selected == square) {
+                                    val inset = 4.dp.toPx()
+                                    val origin = androidx.compose.ui.geometry.Offset(inset, inset)
+                                    val frame = androidx.compose.ui.geometry.Size(
+                                        (size.width - 2 * inset).coerceAtLeast(0f),
+                                        (size.height - 2 * inset).coerceAtLeast(0f))
+                                    drawRect(dark, topLeft = origin, size = frame, style = Stroke(6.dp.toPx()))
+                                    drawRect(if (vm.selected == square) palette.accent else palette.suggestion,
+                                        topLeft = origin, size = frame, style = Stroke(3.dp.toPx(),
+                                            pathEffect = if (vm.selected == square)
+                                                PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 4.dp.toPx())) else null))
                                 }
                                 if (square in legal && vm.state.legalHints) {
                                     if (piece == Piece.NONE) drawCircle(dark, radius = size.minDimension * .12f)
                                     else drawCircle(dark, radius = size.minDimension * .43f, style = Stroke(2.dp.toPx()))
                                 }
                             }
-                            if (col == 0) Text("${rank + 1}", Modifier.align(Alignment.TopStart).padding(2.dp),
+                            if (col == 0) Text("${rank + 1}", Modifier.align(Alignment.TopStart).padding(2.dp).background(base),
                                 color = Color(0xff141817), fontSize = 9.sp)
-                            if (row == 7) Text("${'a' + file}", Modifier.align(Alignment.BottomEnd).padding(2.dp),
+                            if (row == 7) Text("${'a' + file}", Modifier.align(Alignment.BottomEnd).padding(2.dp).background(base),
                                 color = Color(0xff141817), fontSize = 9.sp)
                         }
                     }
@@ -328,7 +366,7 @@ private fun BoardLegend(palette: BoardPalette) {
 @Composable
 private fun PlayerLabel(side: Side, vm: ChessViewModel) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
-    val name = if (computer) "Stockfish" else if (vm.state.computer) "You" else "${side.label()} player"
+    val name = if (computer) "Computer" else if (vm.state.computer) "You" else "${side.label()} player"
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         Text("${side.label()} pieces", style = MaterialTheme.typography.bodySmall)
@@ -415,9 +453,10 @@ private fun MoveHistory(vm: ChessViewModel, share: () -> Unit) {
 }
 
 @Composable
-fun AppDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun AppDialog(title: String, onClose: () -> Unit, footer: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onClose) {
-        Surface(shape = RoundedCornerShape(18.dp), tonalElevation = 4.dp) {
+        Surface(modifier = Modifier.testTag("dialog-$title"), shape = RoundedCornerShape(18.dp), tonalElevation = 4.dp) {
             Column(Modifier.fillMaxWidth().heightIn(max = 650.dp)) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -426,8 +465,12 @@ fun AppDialog(title: String, onClose: () -> Unit, content: @Composable ColumnSco
                         Text("\u00d7", fontSize = 28.sp)
                     }
                 }
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                Column(Modifier.weight(1f, fill = false).testTag("dialog-body-$title")
+                    .verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+                if (footer != null) Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) {
+                    footer()
+                }
             }
         }
     }
@@ -536,31 +579,45 @@ private fun ThemeDialog(vm: ChessViewModel, onClose: () -> Unit) {
     val presets = listOf("Green" to "#c5e99a", "Blue" to "#a2c7eb", "Purple" to "#c7a2eb",
         "Rose" to "#eba2bb", "Amber" to "#ebcda2", "Teal" to "#a2ebeb")
     val parsed = android.graphics.Color.parseColor(vm.state.theme)
-    AppDialog("Color theme", onClose) {
-        Text("Changes apply immediately and are saved on this device.")
-        presets.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (name, hex) ->
-                    OutlinedButton(onClick = { vm.setTheme(hex) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.weight(1f)) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(22.dp).background(Color(android.graphics.Color.parseColor(hex)), RoundedCornerShape(12.dp)))
-                            Text(name, fontSize = 11.sp)
+    var customExpanded by rememberSaveable { mutableStateOf(false) }
+    AppDialog("Color theme", onClose, footer = {
+        Text("Colors adjust for contrast. Dashed: selected; solid: suggested.",
+            Modifier.testTag("theme-footer"), style = MaterialTheme.typography.bodySmall)
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Saved on this device.", style = MaterialTheme.typography.bodySmall)
+            presets.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (name, hex) ->
+                        OutlinedButton(onClick = { vm.setTheme(hex) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.weight(1f)) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(18.dp).background(Color(android.graphics.Color.parseColor(hex)), RoundedCornerShape(12.dp)))
+                                Text(name, fontSize = 11.sp, lineHeight = 14.sp)
+                            }
                         }
                     }
                 }
             }
+            OutlinedButton(onClick = { customExpanded = !customExpanded },
+                modifier = Modifier.fillMaxWidth().semantics {
+                    stateDescription = if (customExpanded) "Expanded" else "Collapsed"
+                }) {
+                Text("Custom RGB", Modifier.weight(1f))
+                Text(if (customExpanded) "\u25b4" else "\u25be", Modifier.clearAndSetSemantics { })
+            }
+            if (customExpanded) {
+                Text(vm.state.theme.uppercase(Locale.ROOT), style = MaterialTheme.typography.bodySmall)
+                val channels = listOf(android.graphics.Color.red(parsed), android.graphics.Color.green(parsed), android.graphics.Color.blue(parsed))
+                listOf("Red", "Green", "Blue").forEachIndexed { index, label ->
+                    Text("$label: ${channels[index]}", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = channels[index].toFloat(), valueRange = 0f..255f, steps = 254,
+                        onValueChange = { value ->
+                            val next = channels.toMutableList()
+                            next[index] = value.toInt()
+                            vm.setTheme("#%02x%02x%02x".format(next[0], next[1], next[2]))
+                        }, modifier = Modifier.semantics { contentDescription = "$label color" })
+                }
+            }
         }
-        Text("Custom RGB: ${vm.state.theme.uppercase(Locale.ROOT)}")
-        val channels = listOf(android.graphics.Color.red(parsed), android.graphics.Color.green(parsed), android.graphics.Color.blue(parsed))
-        listOf("Red", "Green", "Blue").forEachIndexed { index, label ->
-            Text("$label: ${channels[index]}")
-            Slider(value = channels[index].toFloat(), valueRange = 0f..255f, steps = 254,
-                onValueChange = { value ->
-                    val next = channels.toMutableList()
-                    next[index] = value.toInt()
-                    vm.setTheme("#%02x%02x%02x".format(next[0], next[1], next[2]))
-                }, modifier = Modifier.semantics { contentDescription = "$label color" })
-        }
-        Text("Dark colors are lightened where needed. Board trails and the legend adjust automatically. Selection has a dashed border; suggestions have a solid border.")
     }
 }

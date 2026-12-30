@@ -1,6 +1,6 @@
 Midnight Chess for Android
 Copyright (C) 2026 Midnight Chess contributors
-Licensed under GNU GPL version 3 or (at your option) any later version.
+Distributed under GNU GPL version 3.
 
 This application uses native Kotlin/Jetpack Compose UI. It is not a WebView.
 No INTERNET permission is requested. All engine data is bundled at build time.
@@ -9,16 +9,19 @@ Corresponding application source and reproducible build instructions:
 https://github.com/upasnarayan/midnight-chess-android
 Use the source revision matching the distributed version, including all submodules.
 
-Stockfish 19
+Stockfish 19 Lite, native build of Stockfish.js 19.0.2
 Copyright (C) 2004-2026 The Stockfish developers
-GNU GPL version 3 or later. See STOCKFISH-GPL-3.0.txt.
-Source: https://github.com/official-stockfish/Stockfish
-Pinned revision: edb0d9db6731067ec50ce619ff372b463bc4dd5d
+Copyright Stockfish.js contributors, Nathan Rugg, and Chess.com
+GNU GPL version 3. See STOCKFISH-GPL-3.0.txt.
+Source: https://github.com/nmrugg/stockfish.js
+Pinned revision: 6ab3d63f7fe06d609b113f1caff2eac039542843
 The source is an unmodified git submodule. JNI adapter and CMake configuration
 are in this application's app/src/main/cpp directory.
-Network: nn-1a298aa575a0.nnue, identified by its SHA-256 prefix.
-https://github.com/official-stockfish/networks
-https://tests.stockfishchess.org/api/nn/nn-1a298aa575a0.nnue
+Build flag: USE_LITE_NET, matching upstream's LITE_NET=yes / --lite option.
+Lite network by sscg13: nn-61e7af4bb97d.nnue, identified by its SHA-256 prefix.
+https://tests.stockfishchess.org/api/nn/nn-61e7af4bb97d.nnue
+The model is embedded in the native library using upstream's standard INCBIN
+support. No JavaScript or WebAssembly runtime is used by this Android app.
 
 Chesslib 1.3.7
 Copyright 2017 B. Langoni Junior

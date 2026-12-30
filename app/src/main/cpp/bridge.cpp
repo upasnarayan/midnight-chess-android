@@ -34,7 +34,7 @@ void option(const std::string& name, const std::string& value) {
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_io_github_upasnarayan_midnightchess_NativeStockfish_search(
-    JNIEnv* env, jobject, jstring directory, jstring history, jint skill,
+    JNIEnv* env, jobject, jstring history, jint skill,
     jboolean limitStrength, jint elo, jint time, jint depth) {
     try {
         std::lock_guard<std::mutex> guard(engineMutex);
@@ -47,8 +47,7 @@ Java_io_github_upasnarayan_midnightchess_NativeStockfish_search(
             Stockfish::Position::init();
         });
         if (!engine) {
-            engine = std::make_unique<Stockfish::Engine>(
-                Stockfish::path_from_utf8(text(env, directory) + "/stockfish"));
+            engine = std::make_unique<Stockfish::Engine>();
             option("Threads", "1");
             option("Hash", "16");
             engine->set_on_verify_network([](std::string_view) {});

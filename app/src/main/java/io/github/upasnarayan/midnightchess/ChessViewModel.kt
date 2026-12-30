@@ -141,8 +141,8 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
         task = viewModelScope.launch {
             try {
                 if (!engine.isPrepared) {
-                    busy = "Preparing Stockfish"
-                    message = "Preparing the bundled engine data. No internet connection is needed."
+                    busy = "Loading engine"
+                    message = "Loading the bundled chess engine. No internet connection is needed."
                     engine.prepare()
                     currentCoroutineContext().ensureActive()
                     busy = label
@@ -161,13 +161,13 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
         if (!loaded || !computerTurn || busy != null) return
         val moves = state.moves
         val settings = state.engine
-        runSearch("Stockfish is thinking") { token ->
+        runSearch("Computer is thinking") { token ->
             val result = engine.search(moves, settings)
             currentCoroutineContext().ensureActive()
             if (token == generation && moves == state.moves) {
                 val move = board.legalMoves().find { it.uci() == result.move } ?: error("Stockfish returned an illegal move.")
                 state = state.copy(moves = moves + move.uci())
-                message = "Stockfish played ${sanHistory(state.moves).last()}."
+                message = "Computer played ${sanHistory(state.moves).last()}."
                 save()
             }
         }
@@ -226,8 +226,8 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun pgn(): String {
         val result = if (board.isMated) { if (board.sideToMove == Side.WHITE) "0-1" else "1-0" } else if (board.isDraw) "1/2-1/2" else "*"
-        val white = if (state.computer && !state.humanWhite) "Stockfish" else "White player"
-        val black = if (state.computer && state.humanWhite) "Stockfish" else "Black player"
+        val white = if (state.computer && !state.humanWhite) "Stockfish Lite" else "White player"
+        val black = if (state.computer && state.humanWhite) "Stockfish Lite" else "Black player"
         val text = sanHistory(state.moves).mapIndexed { index, san -> if (index % 2 == 0) "${index / 2 + 1}. $san" else san }.joinToString(" ")
         return "[Event \"Midnight Chess\"]\n[White \"$white\"]\n[Black \"$black\"]\n[Result \"$result\"]\n\n$text $result\n"
     }

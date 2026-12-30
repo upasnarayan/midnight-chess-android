@@ -1,12 +1,12 @@
 # Midnight Chess for Android
 
-Native, offline chess built with Kotlin, Jetpack Compose, and Stockfish 19.
+Native, offline chess built with Kotlin, Jetpack Compose, and Stockfish 19 Lite.
 This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 64-bit ARM phones and x86-64 emulators are supported.
 
 ## Features
 
-- Play Stockfish or another person on the same device. No accounts or server.
+- Play the computer or another person on the same device. No accounts or server.
 - Stockfish only, without an engine selector or custom weakening.
 - Default opponent: Skill 0, Elo limiter enabled at 1320, 600 ms per move.
 - Advanced controls for native Skill Level, Elo limiting, Elo target, and time.
@@ -26,15 +26,26 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   in the header. Landscape places the action panel beside the board.
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
+- The opponent is labelled Computer. Stockfish attribution remains in About.
+- Suggestion and selection borders stay inset inside their squares, including
+  when the board is flipped. Theme presets and the footer stay visible, with
+  custom RGB sliders under an expandable dropdown.
+- Startup uses an animated loading ring that is already visible on its first
+  frame, with a Loading game label. No artificial startup delay is added.
 
-All engine code and neural-network data are in the installed app. There is no
+All engine code and neural-network data are in the native library. There is no
 INTERNET permission, runtime download, telemetry, account, or remote multiplayer.
-The first engine action shows **Preparing Stockfish** while unpacking and
-verifying the bundled network in private app storage. Later launches verify and
-reuse that copy instead of unpacking it again. Subsequent searches reuse the
-native engine. Engine work is off the UI thread. Network data uses lossless APK
-compression and is unpacked locally on first use; no internet connection is
-required. Cancelling a task discards its result; an in-flight native search may
+This uses the upstream Stockfish.js 19.0.2 C++ **Lite** build option, compiled
+natively for Android, not its JavaScript/WASM runtime. It is the same engine
+variant used by the website, with a much smaller model than full Stockfish 19.
+Lite is weaker than the full model; full-strength suggestions mean Skill 20 of
+this bundled Lite engine, not the larger full-model build.
+
+The Lite network is embedded using upstream's standard INCBIN support. Android
+loads it with the native library, with no asset unpacking or second model file
+in app data. Obsolete full-size model files from earlier test builds are removed
+when the engine loads. Subsequent searches reuse the native engine. Engine work
+is off the UI thread. Cancelling a task discards its result; an in-flight native search may
 finish its current bounded calculation before the next task can start.
 
 Elo targets are approximate. Even the lowest Stockfish setting can be difficult.
@@ -46,7 +57,7 @@ Games end automatically on threefold repetition and the fifty-move rule.
 Open this repository's **Releases** page in your Android browser and download
 the `.apk` test build. Allow installation from that browser if Android requests
 it, then open Midnight Chess. You do not need Android Studio or Copilot installed.
-The APK includes Stockfish's large network; its download size is shown with the release.
+The APK includes the native Lite engine and its model; its size is shown with the release.
 After installing, airplane mode can be used to verify offline play and training.
 
 Pre-releases are debug-signed test builds for 64-bit Android phones, not Play
@@ -66,10 +77,10 @@ cd midnight-chess-android
 ```
 
 Set `ANDROID_HOME` or use Android Studio's local SDK configuration.
-The wrapper pins Gradle 8.13. The build downloads the pinned Stockfish network
+The wrapper pins Gradle 8.13. The build downloads the pinned Lite Stockfish network
 and verifies its official SHA-256 filename prefix. This is a **build-time**
 download, not an installed-app network requirement. Keep
-`engine/networks/nn-1a298aa575a0.nnue` to rebuild without downloading it again.
+`engine/networks/nn-61e7af4bb97d.nnue` to rebuild without downloading it again.
 
 GitHub Actions runs JVM tests, lint, both ABI builds, and emulator tests.
 The build artifact contains a debug-signed APK for device testing, an **unsigned**
@@ -90,10 +101,10 @@ submitting to Play. This initial version is a test build, not a Play-ready claim
 
 ## Source and licenses
 
-This application is GPL-3.0-or-later; see `LICENSE`. Both native engine source and
+This application is distributed under GPLv3; see `LICENSE`. Both native engine source and
 rules-library source are pinned git submodules:
 
-- Stockfish 19 (`edb0d9db6731067ec50ce619ff372b463bc4dd5d`), GPLv3-or-later.
+- Stockfish.js 19.0.2 native Lite (`6ab3d63f7fe06d609b113f1caff2eac039542843`), GPLv3.
 - Chesslib 1.3.7 (`2e9b4e1a71a84d4fe147e762cf39c82a8cd4c251`), Apache 2.0.
 
 `licenses/NOTICE.txt` records provenance. Build preparation bundles their license

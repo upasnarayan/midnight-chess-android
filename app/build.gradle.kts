@@ -5,7 +5,7 @@ plugins {
     kotlin("plugin.serialization")
 }
 
-val network = rootProject.file("engine/networks/nn-1a298aa575a0.nnue")
+val network = rootProject.file("engine/networks/nn-61e7af4bb97d.nnue")
 val prepareNetwork by tasks.registering(Exec::class) {
     workingDir(rootDir)
     commandLine("python3", "scripts/prepare_engine.py")
@@ -41,7 +41,7 @@ android {
             version = "3.22.1"
         }
     }
-    sourceSets["main"].assets.srcDirs(rootProject.file("engine/networks"), rootProject.file("licenses"))
+    sourceSets["main"].assets.srcDir(rootProject.file("licenses"))
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -52,6 +52,9 @@ android {
     testOptions { animationsDisabled = true }
 }
 tasks.named("preBuild") { dependsOn(prepareNetwork) }
+tasks.configureEach {
+    if (name.startsWith("configureCMake")) dependsOn(prepareNetwork)
+}
 
 dependencies {
     implementation(project(":rules"))

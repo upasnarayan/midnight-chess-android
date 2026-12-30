@@ -7,6 +7,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
@@ -97,23 +99,23 @@ class OfflineAppTest {
         }
     }
 
-    @Test fun compressedNetworkPreparationIsOfflineAndReused() {
+    @Test fun liteModelIsEmbeddedWithoutCreatingASecondDataCopy() {
         runBlocking {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val file = File(context.filesDir, "stockfish/nn-1a298aa575a0.nnue")
-            if (file.exists()) assertTrue(file.delete())
+            check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
+            file.writeText("Obsolete cache from the full-model alpha")
             val start = android.os.SystemClock.elapsedRealtime()
-            Stockfish(context).prepare()
-            val unpackedMs = android.os.SystemClock.elapsedRealtime() - start
-            val modified = file.lastModified()
-            val length = file.length()
-            assertTrue(length > 90_000_000L)
-            val reuseStart = android.os.SystemClock.elapsedRealtime()
-            Stockfish(context).prepare()
-            val reuseMs = android.os.SystemClock.elapsedRealtime() - reuseStart
-            assertEquals(modified, file.lastModified())
-            assertEquals(length, file.length())
-            android.util.Log.i("MidnightChessTest", "Offline model preparation: ${unpackedMs}ms; verified reuse: ${reuseMs}ms")
+            val engine = Stockfish(context)
+            engine.prepare()
+            val loadMs = android.os.SystemClock.elapsedRealtime() - start
+            assertFalse("The obsolete large model must be removed", file.exists())
+            assertTrue(context.assets.list("").orEmpty().none { it.endsWith(".nnue") })
+            val move = engine.search(emptyList(), EngineSettings(20, false, 1320, 150), 4).move
+            assertTrue(replay(emptyList()).legalMoves().any { it.uci() == move })
+            assertTrue("No engine data file should be extracted",
+                context.filesDir.walkTopDown().none { it.isFile && it.name.endsWith(".nnue") })
+            android.util.Log.i("MidnightChessTest", "Embedded Lite library loaded in ${loadMs}ms; extracted model copies: 0")
         }
     }
 
@@ -230,6 +232,83 @@ class OfflineAppTest {
                 it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
         }
+
+    }
+
+    @Test fun suggestedMoveBordersStayInsideCorrectSquaresInBothBoardOrientations() {
+            lateinit var vm: ChessViewModel
+            compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+            compose.waitUntil(10000) { vm.loaded }
+            compose.runOnIdle {
+                vm.newGame(false, true, EngineSettings())
+                vm.setTheme("#c5e99a")
+                vm.setHints(HintSettings(150, 4))
+                vm.suggest()
+            }
+            compose.waitUntil(15000) { vm.hint != null && vm.busy == null }
+            repeat(2) {
+                compose.waitForIdle()
+                val hint = vm.hint!!
+                val board = compose.onNodeWithTag("chessboard")
+                val boardBounds = board.fetchSemanticsNode().boundsInRoot
+                val expected = listOf(hint.take(2), hint.substring(2, 4)).map { square ->
+                    compose.onNodeWithTag("square-$square").fetchSemanticsNode().boundsInRoot.inflate(1f)
+                }
+                val pixels = board.captureToImage().toPixelMap()
+                val color = boardPalette(vm.state.theme).suggestion
+                var highlighted = 0
+                for (y in 0 until pixels.height) for (x in 0 until pixels.width) {
+                    val pixel = pixels[x, y]
+                    if (kotlin.math.abs(pixel.red - color.red) < .06f &&
+                        kotlin.math.abs(pixel.green - color.green) < .06f &&
+                        kotlin.math.abs(pixel.blue - color.blue) < .06f) {
+                        highlighted++
+                        val position = Offset(boardBounds.left + x + .5f, boardBounds.top + y + .5f)
+                        assertTrue("Suggested highlight escaped its source/destination square", expected.any { it.contains(position) })
+                    }
+                }
+                assertTrue("Suggestion must be visibly highlighted", highlighted > 100)
+                assertTrue(vm.state.moves.isEmpty())
+                compose.runOnIdle { vm.flip() }
+            }
+            compose.runOnIdle { vm.setHints(HintSettings()); vm.cancel() }
+        }
+
+        private fun assertThemeMenuFits() {
+            val dialog = compose.onNodeWithTag("dialog-Color theme").getUnclippedBoundsInRoot()
+            val body = compose.onNodeWithTag("dialog-body-Color theme").getUnclippedBoundsInRoot()
+            for (label in listOf("Green", "Blue", "Purple", "Rose", "Amber", "Teal", "Custom RGB")) {
+                val bounds = compose.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot()
+                assertTrue("Theme option '$label' needs scrolling", bounds.top >= body.top - 1.dp && bounds.bottom <= body.bottom + 1.dp)
+            }
+            val footer = compose.onNodeWithTag("theme-footer").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("Theme footer must stay visible", footer.top >= dialog.top && footer.bottom <= dialog.bottom)
+        }
+
+    @Test fun themePresetsDropdownAndPinnedFooterFitSmallPhones() {
+            compose.waitUntil(10000) { compose.onAllNodesWithText("Theme").fetchSemanticsNodes().isNotEmpty() }
+            val density = compose.activity.resources.displayMetrics.density
+            val originalFontScale = compose.activity.resources.configuration.fontScale
+            try {
+                shell("wm size ${(320 * density).toInt()}x${(568 * density).toInt()}")
+                shell("settings put system font_scale 1.3")
+                compose.waitUntil(10000) {
+                    val config = compose.activity.resources.configuration
+                    config.screenWidthDp <= 330 && config.fontScale >= 1.29f
+                }
+                compose.onNodeWithText("Theme").performClick()
+                assertThemeMenuFits()
+                compose.onNodeWithContentDescription("Red color").assertDoesNotExist()
+                compose.onNodeWithText("Custom RGB").performClick()
+                compose.onNodeWithContentDescription("Red color").assertExists()
+                compose.onNodeWithTag("theme-footer").assertIsDisplayed()
+                compose.onNodeWithText("Custom RGB").performScrollTo().performClick()
+                assertThemeMenuFits()
+                compose.onNodeWithContentDescription("Close Color theme").performClick()
+            } finally {
+                shell("settings put system font_scale $originalFontScale")
+                shell("wm size reset")
+            }
     }
 }
 

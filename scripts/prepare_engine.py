@@ -6,7 +6,7 @@ import shutil
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-NAME = "nn-1a298aa575a0.nnue"
+NAME = "nn-61e7af4bb97d.nnue"
 DEST = ROOT / "engine" / "networks" / NAME
 
 
@@ -14,7 +14,7 @@ def valid(path):
     if not path.is_file():
         return False
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest().startswith("1a298aa575a0")
+        return hashlib.file_digest(stream, "sha256").hexdigest().startswith("61e7af4bb97d")
 
 
 if not valid(DEST):
@@ -39,6 +39,7 @@ if not valid(DEST):
         raise SystemExit("\n".join(errors))
 
 licenses = ROOT / "licenses"
+print(f"Verified {NAME}: {DEST.stat().st_size} bytes")
 licenses.mkdir(exist_ok=True)
 shutil.copyfile(ROOT / "engine/stockfish/Copying.txt", licenses / "STOCKFISH-GPL-3.0.txt")
 shutil.copyfile(ROOT / "rules/chesslib/LICENSE", licenses / "CHESSLIB-APACHE-2.0.txt")
