@@ -21,6 +21,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   discarding moves. Full-strength analysis uses 300 ms/depth 18 per search,
   with a threshold of 100 centipawns. Mate distance changes alone are ignored.
 - Visible top-right close controls on every settings/game dialog.
+- Dialog action labels are centered, paired controls share equal dimensions,
+  and standalone actions span the content width with consistent padding.
 - A screen-fitting board with always-visible New game, Training, History,
   Suggest move, Undo move, and Flip board entry buttons. Theme and About stay
   in the header. Landscape places the action panel beside the board.
@@ -31,7 +33,14 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   when the board is flipped. Theme presets and the footer stay visible, with
   custom RGB sliders under an expandable dropdown.
 - Startup uses an animated loading ring that is already visible on its first
-  frame, with a Loading game label. No artificial startup delay is added.
+  frame, with a Loading game label. If Android animations are disabled, startup
+  shows a text-only loading status instead of a frozen spinner. Saved preferences
+  are opened off the UI thread. No artificial startup delay is added.
+- Both main action rows use visible themed buttons. Enabled labels and borders
+  use the selected accent; disabled actions retain a muted outline.
+- Searches show a progress status without flashing Cancel search buttons.
+  New game, undo, or playing another legal move still invalidates pending work.
+  Short game-status labels omit terminal periods; descriptions use sentences.
 
 All engine code and neural-network data are in the native library. There is no
 INTERNET permission, runtime download, telemetry, account, or remote multiplayer.

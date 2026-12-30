@@ -27,7 +27,7 @@ class LoadingIndicatorTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xffc5e99a))) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingContent() }
             }
         }
         compose.mainClock.advanceTimeByFrame()

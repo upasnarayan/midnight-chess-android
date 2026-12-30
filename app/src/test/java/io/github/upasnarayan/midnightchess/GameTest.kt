@@ -22,7 +22,7 @@ class GameTest {
         assertEquals(4, board.legalMoves().count { it.from == Square.B7 && it.to == Square.A8 })
         val mate = replay(listOf("f2f3", "e7e5", "g2g4", "d8h4"))
         assertTrue(mate.finished)
-        assertEquals("Black wins. Checkmate.", mate.status())
+        assertEquals("Black wins · Checkmate", mate.status())
     }
 
     @Test fun restoredHistoryRetainsRepetitionAndSettings() {

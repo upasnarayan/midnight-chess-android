@@ -35,7 +35,7 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
     var error by mutableStateOf<String?>(null); private set
     var resetWhite by mutableStateOf(true)
     private val engine = Stockfish(application)
-    private val preferences = application.getSharedPreferences("midnight-chess", 0)
+    private val preferences by lazy { application.getSharedPreferences("midnight-chess", 0) }
     private val saves = Channel<SavedState>(Channel.UNLIMITED)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private var task: Job? = null

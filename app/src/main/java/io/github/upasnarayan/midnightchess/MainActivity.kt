@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -93,19 +95,20 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
     val palette = remember(vm.state.theme) { boardPalette(vm.state.theme) }
     val scheme = darkColorScheme(primary = palette.accent, onPrimary = Color(0xff141817),
         background = palette.background, surface = palette.panel, onSurface = Color(0xffedf0e9),
-        onBackground = Color(0xffedf0e9), onSurfaceVariant = Color(0xffadb4af))
+        onBackground = Color(0xffedf0e9), onSurfaceVariant = Color(0xffadb4af),
+        secondary = palette.accent, onSecondary = Color(0xff141817),
+        secondaryContainer = Color(ColorUtils.blendARGB(palette.panel.toArgb(), palette.accent.toArgb(), .18f)),
+        onSecondaryContainer = palette.accent, surfaceVariant = palette.panel,
+        surfaceContainer = palette.panel, surfaceContainerLow = palette.panel,
+        surfaceContainerHigh = palette.panel, surfaceContainerHighest = palette.panel,
+        outline = palette.accent, outlineVariant = Color(0xffadb4af), surfaceTint = palette.accent)
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     MaterialTheme(colorScheme = scheme) {
         Surface(Modifier.fillMaxSize()) {
             if (!vm.loaded) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                        LoadingIndicator()
-                        Text("Loading game")
-                    }
+                    LoadingContent()
                 }
             } else {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("game-screen")) {
@@ -166,30 +169,41 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                     SelectionText("https://github.com/upasnarayan/midnight-chess-android")
                     Text("Licenses and corresponding source instructions are bundled with the app.")
                     var licenses by remember { mutableStateOf<String?>(null) }
-                    TextButton(onClick = {
+                    DialogAction("Read licenses", outlined = true, onClick = {
                         licenses = context.assets.open("NOTICE.txt").bufferedReader().use { it.readText() } +
                             "\n\n" + context.assets.open("STOCKFISH-GPL-3.0.txt").bufferedReader().use { it.readText() } +
                             "\n\n" + context.assets.open("CHESSLIB-APACHE-2.0.txt").bufferedReader().use { it.readText() }
-                    }) { Text("Read licenses") }
+                    })
                     licenses?.let { SelectionText(it) }
                 }
             }
             if (vm.promotion.isNotEmpty()) AppDialog("Promote pawn", vm::cancelPromotion) {
                 Text("Choose your pawn's new piece.")
                 vm.promotion.forEach { move ->
-                    Button(onClick = { vm.promote(move) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(move.promotion.pieceType.name.lowercase().replaceFirstChar { it.uppercase() })
-                    }
+                    DialogAction(move.promotion.pieceType.name.lowercase().replaceFirstChar { it.uppercase() },
+                        onClick = { vm.promote(move) })
                 }
             }
             vm.mistake?.takeIf { dialog == null }?.let { reset ->
                 AppDialog("Reset to last good move?", vm::dismissMistake) {
                     Text("Return to before ${moveLabel(reset.index, reset.played)}. Stockfish suggests ${reset.san}.")
                     Text("Later moves and the saved game will be replaced. Share the PGN first if you want to keep them.")
-                    Button(onClick = vm::confirmReset) { Text("Reset position") }
+                    DialogAction("Reset position", onClick = vm::confirmReset)
                 }
             }
         }
+    }
+}
+
+@Composable
+fun LoadingContent() {
+    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    Column(horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        if (motionScale > 0f) LoadingIndicator()
+        Text("Loading game")
+        if (motionScale == 0f) Text("Restoring saved game", style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -241,33 +255,27 @@ private fun GameStatus(vm: ChessViewModel) {
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (vm.busy != null) TextButton(onClick = vm::cancel) { Text("Cancel search") }
-        else if (vm.computerTurn) TextButton(onClick = vm::scheduleComputer) { Text("Retry move") }
+        if (vm.busy == null && vm.computerTurn) TextButton(onClick = vm::scheduleComputer) { Text("Retry move") }
     }
 }
 
 @Composable
 private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button(onClick = { showDialog("new") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
-                Text("New game", Modifier.fillMaxWidth(), fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
-            }
-            OutlinedButton(onClick = vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
-                modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
-                Text("Suggest move", Modifier.fillMaxWidth(), fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
-            }
-            OutlinedButton(onClick = { showDialog("history") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) {
-                Text("History", Modifier.fillMaxWidth(), fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center)
-            }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DialogAction("New game", { showDialog("new") }, modifier = Modifier.weight(1f).fillMaxHeight(), compact = true)
+            DialogAction("Suggest move", vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
+                modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
+            DialogAction("History", { showDialog("history") }, modifier = Modifier.weight(1f).fillMaxHeight(),
+                outlined = true, compact = true)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextButton(onClick = vm::undo, enabled = vm.state.moves.isNotEmpty() &&
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DialogAction("Undo move", vm::undo, enabled = vm.state.moves.isNotEmpty() &&
                 !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1),
-                modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Undo move", fontSize = 12.sp) }
-            TextButton(onClick = vm::flip, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("Flip board", fontSize = 12.sp) }
-            TextButton(onClick = { showDialog("training") }, modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(4.dp)) { Text("Training", fontSize = 12.sp) }
+                modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
+            DialogAction("Flip board", vm::flip, modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
+            DialogAction("Training", { showDialog("training") }, modifier = Modifier.weight(1f).fillMaxHeight(),
+                outlined = true, compact = true)
         }
     }
 }
@@ -407,28 +415,29 @@ private fun PieceDrawing(piece: Piece, modifier: Modifier) {
 private fun TrainingTools(vm: ChessViewModel, onSuggest: () -> Unit, onReset: () -> Unit, onSettings: () -> Unit) {
     val board = remember(vm.state.moves) { vm.board }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onSuggest, enabled = vm.busy == null && !vm.computerTurn && !board.finished,
-                    modifier = Modifier.weight(1f)) { Text("Suggest move") }
-                OutlinedButton(onClick = onReset, enabled = vm.busy == null && !vm.computerTurn && vm.state.moves.isNotEmpty(),
-                    modifier = Modifier.weight(1f)) { Text("Reset to last good move") }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DialogAction("Suggest move", onSuggest, outlined = true,
+                    enabled = vm.busy == null && !vm.computerTurn && !board.finished,
+                    modifier = Modifier.weight(1f).fillMaxHeight())
+                DialogAction("Reset to last good move", onReset, outlined = true,
+                    enabled = vm.busy == null && !vm.computerTurn && vm.state.moves.isNotEmpty(),
+                    modifier = Modifier.weight(1f).fillMaxHeight())
             }
-            TextButton(onClick = onSettings, enabled = vm.busy == null) { Text("Suggestion settings") }
+            DialogAction("Suggestion settings", onSettings, outlined = true, enabled = vm.busy == null)
             Text("${vm.state.hints.time} ms · Depth ${vm.state.hints.depth}", style = MaterialTheme.typography.bodySmall)
-            if (!vm.state.computer) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!vm.state.computer) {
                 Text("Reset for")
-                FilterChip(vm.resetWhite, { vm.resetWhite = true }, label = { Text("White") }, enabled = vm.busy == null, modifier = Modifier.padding(start = 8.dp))
-                FilterChip(!vm.resetWhite, { vm.resetWhite = false }, label = { Text("Black") }, enabled = vm.busy == null, modifier = Modifier.padding(start = 8.dp))
+                DialogChoices("White", "Black", !vm.resetWhite, { vm.resetWhite = !it }, enabled = vm.busy == null)
             }
             Text(vm.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
-            if (vm.busy != null) TextButton(onClick = vm::cancel) { Text("Cancel search") }
             var help by rememberSaveable { mutableStateOf(false) }
-            TextButton(onClick = { help = !help }) { Text("How reset works") }
+            DialogAction("How reset works", { help = !help }, outlined = true)
             if (help) Text("Checks your moves from latest to earliest for a loss of at least one pawn of Stockfish evaluation. Confirm before later moves are removed. A better move is not necessarily a winning move.",
                 style = MaterialTheme.typography.bodySmall)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Show legal moves", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 Switch(vm.state.legalHints, vm::toggleLegalHints)
-                Text("Show legal moves", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
             }
     }
 }
@@ -438,7 +447,7 @@ private fun MoveHistory(vm: ChessViewModel, share: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(vm.board.status())
             val history = remember(vm.state.moves) { sanHistory(vm.state.moves) }
-            if (history.isEmpty()) Text("No moves yet.")
+            if (history.isEmpty()) Text("No moves yet")
             else Column {
                 history.chunked(2).forEachIndexed { index, pair ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -448,7 +457,7 @@ private fun MoveHistory(vm: ChessViewModel, share: () -> Unit) {
                     }
                 }
             }
-            OutlinedButton(onClick = share, enabled = history.isNotEmpty()) { Text("Share PGN") }
+            DialogAction("Share PGN", share, outlined = true, enabled = history.isNotEmpty())
     }
 }
 
@@ -483,6 +492,36 @@ private fun NumberField(label: String, value: String, change: (String) -> Unit, 
 }
 
 @Composable
+private fun DialogAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    outlined: Boolean = false, enabled: Boolean = true, compact: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val actionModifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("action-$label")
+    val padding = PaddingValues(horizontal = if (compact) 4.dp else 12.dp, vertical = 10.dp)
+    val content: @Composable RowScope.() -> Unit = {
+        Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+            style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge)
+    }
+    if (outlined) OutlinedButton(onClick, actionModifier, enabled = enabled, contentPadding = padding,
+        border = BorderStroke(1.dp, if (enabled) scheme.primary else scheme.onSurface.copy(alpha = .4f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = scheme.surface, contentColor = scheme.primary,
+            disabledContainerColor = scheme.surface, disabledContentColor = scheme.onSurface.copy(alpha = .55f)),
+        content = content)
+    else Button(onClick, actionModifier, enabled = enabled, contentPadding = padding, content = content)
+}
+
+@Composable
+private fun DialogChoices(first: String, second: String, secondSelected: Boolean,
+    onSelect: (Boolean) -> Unit, enabled: Boolean = true) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((index, label) in listOf(first, second).withIndex()) {
+            FilterChip(selected = secondSelected == (index == 1), onClick = { onSelect(index == 1) },
+                enabled = enabled, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
+                label = { Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) })
+        }
+    }
+}
+
+@Composable
 private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
     var computer by remember { mutableStateOf(vm.state.computer) }
     var white by remember { mutableStateOf(vm.state.humanWhite) }
@@ -494,21 +533,12 @@ private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     AppDialog("Start a new game", onClose) {
         Text("Starting a new game replaces your current board.")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(computer, { computer = true }, label = { Text("Computer") })
-            FilterChip(!computer, { computer = false }, label = { Text("Local") })
-        }
+        DialogChoices("Computer", "Local", !computer, { computer = !it })
         if (computer) {
             Text("Your pieces")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(white, { white = true }, label = { Text("White") })
-                FilterChip(!white, { white = false }, label = { Text("Black") })
-            }
+            DialogChoices("White", "Black", !white, { white = !it })
             Text("Difficulty")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!advanced, { advanced = false }, label = { Text("Default") })
-                FilterChip(advanced, { advanced = true }, label = { Text("Advanced") })
-            }
+            DialogChoices("Default", "Advanced", advanced, { advanced = it })
             if (advanced) {
                 NumberField("Search time (100 to 5000 ms)", time, { time = it })
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -521,7 +551,7 @@ private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
             } else Text("Stockfish's lowest supported rating target: 1320 Elo, with 600 ms per move. It can still be challenging.")
         } else Text("Both players share this device. Online multiplayer is not included.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Button(onClick = {
+        DialogAction("Start game", onClick = {
             val settings = if (!computer) vm.state.engine else if (!advanced) EngineSettings() else {
                 val parsedTime = time.toIntOrNull()
                 val parsedSkill = if (limited) vm.state.engine.skill else skill.toIntOrNull()
@@ -529,13 +559,13 @@ private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
                 if (parsedTime == null || parsedTime !in 100..5000 || parsedSkill == null || parsedSkill !in 0..20 ||
                     parsedElo == null || parsedElo !in 1320..3190) {
                     error = "Use whole numbers within the stated ranges."
-                    return@Button
+                    return@DialogAction
                 }
                 EngineSettings(parsedSkill, limited, parsedElo, parsedTime)
             }
             vm.newGame(computer, white, settings)
             onClose()
-        }, modifier = Modifier.fillMaxWidth()) { Text("Start game") }
+        })
     }
 }
 
@@ -547,10 +577,7 @@ private fun HintDialog(vm: ChessViewModel, onClose: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     AppDialog("Suggestion settings", onClose) {
         Text("Applies only to Suggest move. Opponent settings and mistake rewinds are unchanged.")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!advanced, { advanced = false }, label = { Text("Default") })
-            FilterChip(advanced, { advanced = true }, label = { Text("Advanced") })
-        }
+        DialogChoices("Default", "Advanced", advanced, { advanced = it })
         if (advanced) {
             NumberField("Search time (100 to 5000 ms)", time, { time = it })
             NumberField("Depth limit (1 to 64 plies)", depth, { depth = it })
@@ -558,19 +585,19 @@ private fun HintDialog(vm: ChessViewModel, onClose: () -> Unit) {
         Text("A ply is one player's move. Search stops at whichever limit is reached first. Lower limits return sooner but may miss tactics. Engine startup adds to the wait time.")
         Text("Suggestions always use full-strength Stockfish, with no Elo limiter.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Button(onClick = {
+        DialogAction("Apply settings", onClick = {
             val settings = if (!advanced) HintSettings() else {
                 val t = time.toIntOrNull()
                 val d = depth.toIntOrNull()
                 if (t == null || t !in 100..5000 || d == null || d !in 1..64) {
                     error = "Use whole numbers within the stated ranges."
-                    return@Button
+                    return@DialogAction
                 }
                 HintSettings(t, d)
             }
             vm.setHints(settings)
             onClose()
-        }) { Text("Apply settings") }
+        })
     }
 }
 
@@ -587,12 +614,13 @@ private fun ThemeDialog(vm: ChessViewModel, onClose: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Saved on this device.", style = MaterialTheme.typography.bodySmall)
             presets.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (name, hex) ->
-                        OutlinedButton(onClick = { vm.setTheme(hex) }, contentPadding = PaddingValues(4.dp), modifier = Modifier.weight(1f)) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        OutlinedButton(onClick = { vm.setTheme(hex) }, contentPadding = PaddingValues(4.dp),
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)) {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(18.dp).background(Color(android.graphics.Color.parseColor(hex)), RoundedCornerShape(12.dp)))
-                                Text(name, fontSize = 11.sp, lineHeight = 14.sp)
+                                Text(name, Modifier.fillMaxWidth(), fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
                             }
                         }
                     }

@@ -63,13 +63,13 @@ fun sanHistory(moves: List<String>): List<String> {
 val Board.finished: Boolean get() = isMated || isDraw
 fun Side.label() = if (this == Side.WHITE) "White" else "Black"
 fun Board.status(): String = when {
-    isMated -> "${sideToMove.flip().label()} wins. Checkmate."
-    isStaleMate -> "Draw by stalemate."
-    isRepetition -> "Draw by repetition."
-    isInsufficientMaterial -> "Draw by insufficient material."
-    halfMoveCounter >= 100 -> "Draw by fifty-move rule."
-    isKingAttacked -> "${sideToMove.label()} to move. Check."
-    else -> "${sideToMove.label()} to move."
+    isMated -> "${sideToMove.flip().label()} wins · Checkmate"
+    isStaleMate -> "Draw by stalemate"
+    isRepetition -> "Draw by repetition"
+    isInsufficientMaterial -> "Draw by insufficient material"
+    halfMoveCounter >= 100 -> "Draw by fifty-move rule"
+    isKingAttacked -> "${sideToMove.label()} to move · Check"
+    else -> "${sideToMove.label()} to move"
 }
 
 fun Move.uci(): String = toString().lowercase()

@@ -202,7 +202,8 @@ class OfflineAppTest {
                 vm.suggest()
             }
             try {
-                compose.onNodeWithText("Cancel search").assertIsDisplayed()
+                compose.onNodeWithText("Cancel search").assertDoesNotExist()
+                compose.onNodeWithText("Finding a move").assertIsDisplayed()
                 assertMainControlsFit()
             } finally {
                 compose.runOnIdle { vm.cancel(); vm.setHints(HintSettings()) }
@@ -309,6 +310,118 @@ class OfflineAppTest {
                 shell("settings put system font_scale $originalFontScale")
                 shell("wm size reset")
             }
+    }
+
+    private fun assertCenteredButton(label: String) {
+        val button = compose.onNodeWithText(label).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+        val text = compose.onNodeWithText(label, useUnmergedTree = true)
+        val bounds = text.getUnclippedBoundsInRoot()
+        val results = mutableListOf<TextLayoutResult>()
+        text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        assertTrue("Text must fit inside '$label'", bounds.left >= button.left && bounds.right <= button.right &&
+            bounds.top >= button.top && bounds.bottom <= button.bottom)
+        assertTrue("Label '$label' must be vertically centered",
+            kotlin.math.abs(((bounds.top + bounds.bottom) / 2 - (button.top + button.bottom) / 2).value) <= 1f)
+        assertTrue("Label '$label' must be center-aligned", results.isNotEmpty() &&
+            results.all { it.layoutInput.style.textAlign == androidx.compose.ui.text.style.TextAlign.Center })
+    }
+
+    private fun assertEqualButtonPair(first: String, second: String) {
+        assertCenteredButton(first)
+        assertCenteredButton(second)
+        val a = compose.onNodeWithText(first).getUnclippedBoundsInRoot()
+        val b = compose.onNodeWithText(second).getUnclippedBoundsInRoot()
+        assertTrue("Paired buttons must have equal widths",
+            kotlin.math.abs(((a.right - a.left) - (b.right - b.left)).value) <= 1f)
+        assertTrue("Paired buttons must have equal top and bottom alignment",
+            kotlin.math.abs((a.top - b.top).value) <= 1f && kotlin.math.abs((a.bottom - b.bottom).value) <= 1f)
+    }
+
+    private fun assertFullWidthDialogAction(label: String, title: String) {
+        assertCenteredButton(label)
+        val button = compose.onNodeWithText(label).getUnclippedBoundsInRoot()
+        val body = compose.onNodeWithTag("dialog-body-$title").getUnclippedBoundsInRoot()
+        assertTrue("Standalone '$label' must align with dialog content",
+            kotlin.math.abs((button.left - body.left - 20.dp).value) <= 1f &&
+                kotlin.math.abs((body.right - button.right - 20.dp).value) <= 1f)
+    }
+
+    @Test fun dialogButtonsHaveCenteredLabelsAndConsistentDimensionsAcrossPhoneSizes() {
+        compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
+        val density = compose.activity.resources.displayMetrics.density
+        val originalFontScale = compose.activity.resources.configuration.fontScale
+        try {
+            for (small in listOf(false, true)) {
+                if (small) {
+                    shell("wm size ${(320 * density).toInt()}x${(568 * density).toInt()}")
+                    shell("settings put system font_scale 1.3")
+                    compose.waitUntil(10000) {
+                        val config = compose.activity.resources.configuration
+                        config.screenWidthDp <= 330 && config.fontScale >= 1.29f
+                    }
+                }
+                compose.onNodeWithText("Training").performClick()
+                assertEqualButtonPair("Suggest move", "Reset to last good move")
+                assertFullWidthDialogAction("Suggestion settings", "Training tools")
+                assertFullWidthDialogAction("How reset works", "Training tools")
+                compose.onNodeWithText("Suggestion settings").performScrollTo().performClick()
+                assertEqualButtonPair("Default", "Advanced")
+                assertFullWidthDialogAction("Apply settings", "Suggestion settings")
+                compose.onNodeWithContentDescription("Close Suggestion settings").performClick()
+                compose.onNodeWithContentDescription("Close Training tools").performClick()
+                compose.onNodeWithText("New game").performClick()
+                assertEqualButtonPair("Computer", "Local")
+                compose.onNodeWithText("Computer").performScrollTo().performClick()
+                assertEqualButtonPair("White", "Black")
+                assertEqualButtonPair("Default", "Advanced")
+                assertFullWidthDialogAction("Start game", "Start a new game")
+                compose.onNodeWithContentDescription("Close Start a new game").performClick()
+                compose.onNodeWithText("Theme").performClick()
+                for (pair in listOf("Green" to "Blue", "Rose" to "Amber")) {
+                    assertEqualButtonPair(pair.first, pair.second)
+                }
+                compose.onNodeWithContentDescription("Close Color theme").performClick()
+            }
+        } finally {
+            shell("settings put system font_scale $originalFontScale")
+            shell("wm size reset")
+        }
+    }
+
+    @Test fun bothMainActionRowsUseVisibleAccentLabelsAndBordersInEveryTheme() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle {
+            vm.newGame(false, true, EngineSettings())
+            vm.tap(Square.E2)
+            vm.tap(Square.E4)
+        }
+        for (hex in listOf("#c5e99a", "#a2c7eb", "#c7a2eb", "#eba2bb", "#ebcda2", "#a2ebeb", "#000000")) {
+            compose.runOnIdle { vm.setTheme(hex) }
+            val accent = boardPalette(hex).accent
+            for (label in listOf("Suggest move", "History", "Undo move", "Flip board", "Training")) {
+                val button = compose.onNodeWithTag("action-$label").assertIsDisplayed()
+                val pixels = button.captureToImage().toPixelMap()
+                fun isAccent(x: Int, y: Int): Boolean {
+                    val pixel = pixels[x, y]
+                    return kotlin.math.abs(pixel.red - accent.red) < .07f &&
+                        kotlin.math.abs(pixel.green - accent.green) < .07f &&
+                        kotlin.math.abs(pixel.blue - accent.blue) < .07f
+                }
+                assertTrue("$label border must follow $hex", (0 until pixels.height / 5).any {
+                    isAccent(pixels.width / 2, it)
+                })
+                var textPixels = 0
+                for (y in pixels.height / 4 until pixels.height * 3 / 4) {
+                    for (x in pixels.width / 4 until pixels.width * 3 / 4) {
+                        if (isAccent(x, y)) textPixels++
+                    }
+                }
+                assertTrue("$label label must use the active accent $hex", textPixels > 20)
+            }
+        }
+        compose.runOnIdle { vm.setTheme("#c5e99a") }
     }
 }
 
