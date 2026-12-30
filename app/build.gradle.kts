@@ -42,7 +42,6 @@ android {
         }
     }
     sourceSets["main"].assets.srcDirs(rootProject.file("engine/networks"), rootProject.file("licenses"))
-    androidResources { noCompress += "nnue" }
     buildTypes {
         release {
             isMinifyEnabled = false

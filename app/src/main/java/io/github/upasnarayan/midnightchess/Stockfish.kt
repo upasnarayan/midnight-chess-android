@@ -1,8 +1,10 @@
 package io.github.upasnarayan.midnightchess
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import java.security.MessageDigest
+import java.security.DigestInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -16,37 +18,55 @@ class NativeStockfish {
 }
 
 class Stockfish(private val context: Context) {
-    private val lock = Mutex()
+    companion object { private val lock = Mutex() }
     private val native by lazy { NativeStockfish() }
-    private var prepared = false
+    @Volatile private var prepared = false
+    val isPrepared: Boolean get() = prepared
+    private val directory get() = File(context.filesDir, "stockfish")
+
+    suspend fun prepare() = lock.withLock {
+        withContext(Dispatchers.IO) {
+            currentCoroutineContext().ensureActive()
+            prepareNetwork()
+        }
+    }
+
+    private fun prepareNetwork() {
+        if (prepared) return
+        val name = "nn-1a298aa575a0.nnue"
+        check(directory.isDirectory || directory.mkdirs()) { "Unable to prepare Stockfish storage." }
+        val file = File(directory, name)
+        if (file.isFile) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            DigestInputStream(file.inputStream(), digest).use { stream ->
+                val buffer = ByteArray(65536)
+                while (stream.read(buffer) != -1) { /* Verify the persisted copy before using it. */ }
+            }
+            if (digest.matchesNetwork()) {
+                prepared = true
+                return
+            }
+            Log.w("MidnightChess", "Cached Stockfish network failed verification; restoring bundled data.")
+        }
+        val temporary = File(directory, "$name.tmp")
+        val digest = MessageDigest.getInstance("SHA-256")
+        DigestInputStream(context.assets.open(name), digest).use { source ->
+            temporary.outputStream().use { source.copyTo(it, 65536) }
+        }
+        check(digest.matchesNetwork()) { "Bundled Stockfish network failed verification." }
+        check(temporary.renameTo(file)) { "Unable to install the bundled Stockfish network." }
+        prepared = true
+    }
+
+    private fun MessageDigest.matchesNetwork() =
+        digest().joinToString("") { "%02x".format(it) }.startsWith("1a298aa575a0")
 
     suspend fun search(moves: List<String>, settings: EngineSettings, depth: Int = 0): SearchResult = lock.withLock {
         settings.validated()
         require(depth in 0..64)
         withContext(Dispatchers.IO) {
             currentCoroutineContext().ensureActive()
-            val name = "nn-1a298aa575a0.nnue"
-            val directory = File(context.filesDir, "stockfish")
-            check(directory.isDirectory || directory.mkdirs()) { "Unable to prepare Stockfish storage." }
-            val file = File(directory, name)
-            if (!prepared) {
-                val temporary = File(directory, "$name.tmp")
-                context.assets.open(name).use { source -> temporary.outputStream().use { source.copyTo(it) } }
-                val digest = MessageDigest.getInstance("SHA-256")
-                temporary.inputStream().use { stream ->
-                    val buffer = ByteArray(65536)
-                    while (true) {
-                        val read = stream.read(buffer)
-                        if (read < 0) break
-                        digest.update(buffer, 0, read)
-                    }
-                }
-                check(digest.digest().joinToString("") { "%02x".format(it) }.startsWith("1a298aa575a0")) {
-                    "Bundled Stockfish network failed verification."
-                }
-                check(temporary.renameTo(file)) { "Unable to install the bundled Stockfish network." }
-                prepared = true
-            }
+            prepareNetwork()
             currentCoroutineContext().ensureActive()
             val result = native.search(directory.absolutePath, moves.joinToString(" "), settings.skill,
                 settings.limitStrength, settings.elo, settings.time, depth).lines()

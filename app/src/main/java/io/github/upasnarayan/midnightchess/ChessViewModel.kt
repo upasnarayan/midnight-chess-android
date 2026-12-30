@@ -139,7 +139,17 @@ class ChessViewModel(application: Application) : AndroidViewModel(application) {
         val token = generation
         busy = label
         task = viewModelScope.launch {
-            try { action(token) }
+            try {
+                if (!engine.isPrepared) {
+                    busy = "Preparing Stockfish"
+                    message = "Preparing the bundled engine data. No internet connection is needed."
+                    engine.prepare()
+                    currentCoroutineContext().ensureActive()
+                    busy = label
+                    message = label
+                }
+                action(token)
+            }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) {
                 Log.e("MidnightChess", "Stockfish task failed", failure)

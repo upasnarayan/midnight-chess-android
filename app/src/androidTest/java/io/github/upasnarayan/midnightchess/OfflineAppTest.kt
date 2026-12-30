@@ -13,6 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import com.github.bhlangonijr.chesslib.Square
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class OfflineAppTest {
@@ -90,6 +91,24 @@ class OfflineAppTest {
             for (square in listOf(palette.light, palette.dark, palette.whiteTrail, palette.blackTrail)) {
                 assertTrue(ColorUtils.calculateContrast(0xff141817.toInt(), square.toArgb()) >= 4.5)
             }
+        }
+
+        @Test fun compressedNetworkPreparationIsOfflineAndReused() = runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val file = File(context.filesDir, "stockfish/nn-1a298aa575a0.nnue")
+            if (file.exists()) assertTrue(file.delete())
+            val start = android.os.SystemClock.elapsedRealtime()
+            Stockfish(context).prepare()
+            val unpackedMs = android.os.SystemClock.elapsedRealtime() - start
+            val modified = file.lastModified()
+            val length = file.length()
+            assertTrue(length > 90_000_000L)
+            val reuseStart = android.os.SystemClock.elapsedRealtime()
+            Stockfish(context).prepare()
+            val reuseMs = android.os.SystemClock.elapsedRealtime() - reuseStart
+            assertEquals(modified, file.lastModified())
+            assertEquals(length, file.length())
+            android.util.Log.i("MidnightChessTest", "Offline model preparation: ${unpackedMs}ms; verified reuse: ${reuseMs}ms")
         }
     }
 }

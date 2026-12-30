@@ -24,9 +24,12 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 
 All engine code and neural-network data are in the installed app. There is no
 INTERNET permission, runtime download, telemetry, account, or remote multiplayer.
-The first engine action copies and verifies the bundled network in private app
-storage. Subsequent searches reuse the native engine. Engine work is off the UI
-thread. Cancelling a task discards its result; an in-flight native search may
+The first engine action shows **Preparing Stockfish** while unpacking and
+verifying the bundled network in private app storage. Later launches verify and
+reuse that copy instead of unpacking it again. Subsequent searches reuse the
+native engine. Engine work is off the UI thread. Network data uses lossless APK
+compression and is unpacked locally on first use; no internet connection is
+required. Cancelling a task discards its result; an in-flight native search may
 finish its current bounded calculation before the next task can start.
 
 Elo targets are approximate. Even the lowest Stockfish setting can be difficult.
@@ -38,7 +41,7 @@ Games end automatically on threefold repetition and the fifty-move rule.
 Open this repository's **Releases** page in your Android browser and download
 the `.apk` test build. Allow installation from that browser if Android requests
 it, then open Midnight Chess. You do not need Android Studio or Copilot installed.
-The universal APK is about 110 MB because it includes Stockfish's network.
+The APK includes Stockfish's large network; its download size is shown with the release.
 After installing, airplane mode can be used to verify offline play and training.
 
 Pre-releases are debug-signed test builds for 64-bit Android phones, not Play
