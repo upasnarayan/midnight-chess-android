@@ -127,11 +127,23 @@ class OfflineAppTest {
             assertTrue("Control exceeds screen: $bounds", bounds.left >= screen.left - 1.dp &&
                 bounds.top >= screen.top - 1.dp && bounds.right <= screen.right + 1.dp && bounds.bottom <= screen.bottom + 1.dp)
             val layouts = mutableListOf<TextLayoutResult>()
-            compose.onNodeWithText(label, useUnmergedTree = true)
-                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val text = compose.onNodeWithText(label, useUnmergedTree = true)
+            text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val textBounds = text.getUnclippedBoundsInRoot()
+            val density = compose.activity.resources.displayMetrics.density
+            val widthPx = (textBounds.right - textBounds.left).value * density
+            val heightPx = (textBounds.bottom - textBounds.top).value * density
+            // Compose's fast text path can round fractional line widths down by one pixel.
+            val complete = layouts.isNotEmpty() && layouts.all { layout ->
+                !layout.multiParagraph.didExceedMaxLines && layout.lineCount > 0 &&
+                    layout.getLineBottom(layout.lineCount - 1) <= heightPx + 1 &&
+                    (0 until layout.lineCount).all { line ->
+                        layout.getLineLeft(line) >= -1 && layout.getLineRight(line) <= widthPx + 1
+                    }
+            }
             assertTrue("Control '$label' text is clipped: ${layouts.map {
-                "size=${it.size}, lines=${it.lineCount}, widthOverflow=${it.didOverflowWidth}, heightOverflow=${it.didOverflowHeight}, constraints=${it.layoutInput.constraints}"
-            }}", layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
+                "size=${it.size}, paragraph=${it.multiParagraph.width}x${it.multiParagraph.height}, lines=${it.lineCount}"
+            }}, visible=${widthPx}x$heightPx", complete)
         }
         val board = compose.onNodeWithTag("chessboard").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("Board exceeds screen", board.left >= screen.left - 1.dp && board.top >= screen.top - 1.dp &&
