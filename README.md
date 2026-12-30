@@ -77,10 +77,11 @@ cd midnight-chess-android
 ```
 
 Set `ANDROID_HOME` or use Android Studio's local SDK configuration.
-The wrapper pins Gradle 8.13. The build downloads the pinned Lite Stockfish network
-and verifies its official SHA-256 filename prefix. This is a **build-time**
-download, not an installed-app network requirement. Keep
-`engine/networks/nn-61e7af4bb97d.nnue` to rebuild without downloading it again.
+The wrapper pins Gradle 8.13. The small Lite model is vendored at
+`engine/networks/nn-61e7af4bb97d.nnue`; the build verifies its complete SHA-256
+before embedding it. No model download or extraction is required at build time
+or runtime. Initial dependency and SDK installation still needs internet access.
+Model provenance and the source release checksum are recorded in `licenses/NOTICE.txt`.
 
 GitHub Actions runs JVM tests, lint, both ABI builds, and emulator tests.
 The build artifact contains a debug-signed APK for device testing, an **unsigned**

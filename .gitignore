@@ -10,5 +10,6 @@ local.properties
 *.keystore
 __pycache__/
 engine/networks/*.nnue
+!engine/networks/nn-61e7af4bb97d.nnue
 engine/networks/*.tmp
 

@@ -20,6 +20,12 @@ are in this application's app/src/main/cpp directory.
 Build flag: USE_LITE_NET, matching upstream's LITE_NET=yes / --lite option.
 Lite network by sscg13: nn-61e7af4bb97d.nnue, identified by its SHA-256 prefix.
 https://tests.stockfishchess.org/api/nn/nn-61e7af4bb97d.nnue
+Model SHA-256: 61e7af4bb97d51eeeb25d322916f86513b5cd3a827ce189c98c6e31946f99e5b
+Vendored byte-identical model recovered from the public upstream release:
+https://github.com/nmrugg/stockfish.js/releases/download/v19.0.2/stockfish-19-lite-single.wasm
+Release WASM SHA-256: ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de
+The release digest was checked against GitHub release metadata, and the recovered
+model's SHA-256 matches the network identity declared by the upstream source.
 The model is embedded in the native library using upstream's standard INCBIN
 support. No JavaScript or WebAssembly runtime is used by this Android app.
 

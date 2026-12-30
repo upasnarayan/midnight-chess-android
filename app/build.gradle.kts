@@ -48,7 +48,10 @@ android {
             // Release signing is intentionally supplied by the owner, never committed.
         }
     }
-    packaging { resources.excludes += listOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*") }
+    packaging {
+        jniLibs.useLegacyPackaging = false
+        resources.excludes += listOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
+    }
     testOptions { animationsDisabled = true }
 }
 tasks.named("preBuild") { dependsOn(prepareNetwork) }
