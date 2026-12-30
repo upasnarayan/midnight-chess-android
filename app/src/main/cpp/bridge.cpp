@@ -11,8 +11,12 @@
 
 namespace {
 std::mutex engineMutex;
-std::unique_ptr<Stockfish::Engine> engine;
 std::once_flag initialized;
+
+std::unique_ptr<Stockfish::Engine>& engineInstance() {
+    static std::unique_ptr<Stockfish::Engine> instance;
+    return instance;
+}
 
 std::string text(JNIEnv* env, jstring value) {
     const char* chars = env->GetStringUTFChars(value, nullptr);
@@ -24,7 +28,7 @@ std::string text(JNIEnv* env, jstring value) {
 
 void option(const std::string& name, const std::string& value) {
     std::istringstream input("name " + name + " value " + value);
-    engine->get_options().setoption(input);
+    engineInstance()->get_options().setoption(input);
 }
 }
 
@@ -34,6 +38,7 @@ Java_io_github_upasnarayan_midnightchess_NativeStockfish_search(
     jboolean limitStrength, jint elo, jint time, jint depth) {
     try {
         std::lock_guard<std::mutex> guard(engineMutex);
+        auto& engine = engineInstance();
         if (skill < 0 || skill > 20 || elo < 1320 || elo > 3190 ||
             time < 100 || time > 5000 || depth < 0 || depth > 64)
             throw std::invalid_argument("Invalid Stockfish search limits");
