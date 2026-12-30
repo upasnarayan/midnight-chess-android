@@ -72,6 +72,7 @@ jobs:
           profile: pixel_2
           script: |
             ./gradlew connectedDebugAndroidTest -Pandroid.injected.build.abi=x86_64 --stacktrace
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -n io.github.upasnarayan.midnightchess/.MainActivity
             sleep 2
             adb exec-out screencap -p > app/build/reports/androidTests/device.png
