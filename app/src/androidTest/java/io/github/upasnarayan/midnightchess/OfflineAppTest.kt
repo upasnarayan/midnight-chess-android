@@ -282,6 +282,71 @@ class OfflineAppTest {
         compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
     }
 
+    @Test fun capturedPiecesFollowPlayersAcrossFlipRestoreUndoAndSmallLayouts() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle {
+            vm.newGame(false, true, EngineSettings())
+            for ((from, to) in listOf(Square.E2 to Square.E4, Square.D7 to Square.D5,
+                Square.E4 to Square.D5, Square.D8 to Square.D5)) {
+                vm.tap(from); vm.tap(to)
+            }
+        }
+        fun assertCapturedRows() {
+            compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Black captured: White pawn").assertIsDisplayed()
+            assertMainControlsFit()
+        }
+        assertCapturedRows()
+        val whiteBefore = compose.onNodeWithTag("captured-white").getUnclippedBoundsInRoot()
+        val blackBefore = compose.onNodeWithTag("captured-black").getUnclippedBoundsInRoot()
+        assertTrue(blackBefore.bottom < whiteBefore.top)
+        compose.runOnIdle { vm.flip() }
+        assertCapturedRows()
+        assertTrue(compose.onNodeWithTag("captured-white").getUnclippedBoundsInRoot().bottom <
+            compose.onNodeWithTag("captured-black").getUnclippedBoundsInRoot().top)
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithContentDescription("White captured: Black pawn").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        assertCapturedRows()
+        val density = compose.activity.resources.displayMetrics.density
+        val originalScale = compose.activity.resources.configuration.fontScale
+        try {
+            shell("wm size ${(320 * density).toInt()}x${(568 * density).toInt()}")
+            shell("settings put system font_scale 1.3")
+            compose.waitUntil(10000) {
+                val config = compose.activity.resources.configuration
+                config.screenWidthDp <= 330 && config.fontScale >= 1.29f
+            }
+            assertCapturedRows()
+            compose.activityRule.scenario.onActivity {
+                it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            compose.waitUntil(10000) {
+                compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            }
+            assertCapturedRows()
+        } finally {
+            compose.activityRule.scenario.onActivity {
+                it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+            shell("settings put system font_scale $originalScale")
+            shell("wm size reset")
+        }
+        compose.runOnIdle {
+            vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java]
+            vm.undo()
+        }
+        compose.onNodeWithTag("captured-black").assertDoesNotExist()
+        compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
+        compose.runOnIdle { vm.undo() }
+        compose.onNodeWithTag("captured-white").assertDoesNotExist()
+        compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
+    }
+
     @Test fun entryButtonsAndBoardFitSmallPortraitAndLandscapeWithoutScrolling() {
         compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
         assertMainControlsFit()

@@ -202,7 +202,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                             Column(Modifier.fillMaxSize()) {
                                 GameHeader({ dialog = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
                                 Row(Modifier.weight(1f).fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight(), compact = true)
+                                    FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight())
                                     Column(Modifier.width(250.dp).fillMaxHeight(),
                                         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                                         GameStatus(vm)
@@ -398,13 +398,29 @@ private fun SelectionText(text: String) {
 }
 
 @Composable
-private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier, compact: Boolean = false,
-    onBoardWidth: (Dp) -> Unit = {}) {
-    val surround = if (compact) 0.dp else 56.dp * LocalDensity.current.fontScale
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val width = minOf(maxWidth, (maxHeight - surround).coerceAtLeast(1.dp))
-        SideEffect { onBoardWidth(width) }
-        BoardArea(vm, palette, Modifier.width(width), compact)
+private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier) {
+    val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
+    Layout(modifier, content = {
+        Box { PlayerLabel(top, vm) }
+        Box { BoardArea(vm, palette, Modifier.fillMaxWidth(), compact = true) }
+        Box { PlayerLabel(top.flip(), vm) }
+    }) { measurables, constraints ->
+        val labelWidth = minOf(constraints.maxWidth, constraints.maxHeight)
+        val labelConstraints = Constraints(minWidth = labelWidth, maxWidth = labelWidth)
+        val opponent = measurables[0].measure(labelConstraints)
+        val player = measurables[2].measure(labelConstraints)
+        val gap = 8.dp.roundToPx()
+        val side = minOf(labelWidth,
+            (constraints.maxHeight - opponent.height - player.height - 2 * gap).coerceAtLeast(0))
+        val board = measurables[1].measure(Constraints.fixed(side, side))
+        val total = opponent.height + board.height + player.height + 2 * gap
+        val topY = (constraints.maxHeight - total) / 2
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            opponent.placeRelative((constraints.maxWidth - labelWidth) / 2, topY)
+            board.placeRelative((constraints.maxWidth - side) / 2, topY + opponent.height + gap)
+            player.placeRelative((constraints.maxWidth - labelWidth) / 2,
+                topY + opponent.height + gap + board.height + gap)
+        }
     }
 }
 
@@ -651,12 +667,27 @@ private fun BoardLegend(palette: BoardPalette) {
     }
 }
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun PlayerLabel(side: Side, vm: ChessViewModel) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
     val name = if (computer) "Computer" else if (vm.state.computer) "You" else "${side.label()} player"
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-        Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
+    val captured = remember(vm.state.moves, side) { vm.board.capturedBy(side) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
+        }
+        if (captured.isNotEmpty()) {
+            FlowRow(Modifier.fillMaxWidth().testTag("captured-${side.name.lowercase()}")
+                .clearAndSetSemantics {
+                    contentDescription = "${side.label()} captured: ${captured.joinToString { it.description() }}"
+                }, horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                captured.forEach { piece ->
+                    PieceDrawing(piece, Modifier.size(18.dp, 20.dp))
+                }
+            }
+        }
     }
 }
 

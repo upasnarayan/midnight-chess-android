@@ -3,6 +3,7 @@ package io.github.upasnarayan.midnightchess
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Square
 import com.github.bhlangonijr.chesslib.Board
+import com.github.bhlangonijr.chesslib.Side
 import com.github.bhlangonijr.chesslib.move.Move
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -10,6 +11,32 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GameTest {
+    @Test fun capturedListsFollowTheCapturingSideAndRewoundHistory() {
+        val moves = listOf("e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "d5e5", "f1e2", "e5e2")
+        val board = replay(moves)
+        assertEquals(listOf(Piece.BLACK_PAWN), board.capturedBy(Side.WHITE))
+        assertEquals(listOf(Piece.WHITE_PAWN, Piece.WHITE_BISHOP), board.capturedBy(Side.BLACK))
+        assertEquals(listOf(Piece.WHITE_PAWN), replay(moves.dropLast(1)).capturedBy(Side.BLACK))
+        val restored = Json.decodeFromString<SavedState>(Json.encodeToString(SavedState(moves = moves))).validated()
+        assertEquals(board.capturedBy(Side.BLACK), replay(restored.moves).capturedBy(Side.BLACK))
+        assertTrue(replay(moves.take(2)).capturedBy(Side.WHITE).isEmpty())
+        assertTrue(replay(emptyList()).capturedBy(Side.BLACK).isEmpty())
+    }
+
+    @Test fun capturedListsUseEnPassantAndActualPromotedPiecesNotMissingStartingMaterial() {
+        val enPassant = listOf("e2e4", "a7a6", "e4e5", "d7d5", "e5d6")
+        assertEquals(listOf(Piece.BLACK_PAWN), replay(enPassant).capturedBy(Side.WHITE))
+        assertTrue(replay(enPassant.dropLast(1)).capturedBy(Side.WHITE).isEmpty())
+        val board = Board().apply { loadFromFen("1r2k3/P7/8/8/8/8/8/4K3 w - - 0 1") }
+        assertTrue(board.doMove(Move("a7a8q", Side.WHITE), true))
+        assertTrue(board.capturedBy(Side.WHITE).isEmpty())
+        assertTrue(board.doMove(Move("b8a8", Side.BLACK), true))
+        assertEquals(listOf(Piece.WHITE_QUEEN), board.capturedBy(Side.BLACK))
+        val castled = replay(listOf("e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1"))
+        assertTrue(castled.capturedBy(Side.WHITE).isEmpty())
+        assertTrue(castled.capturedBy(Side.BLACK).isEmpty())
+    }
+
     @Test fun replayPreservesSpecialMovesAndHistory() {
         val enPassant = replay(listOf("e2e4", "a7a6", "e4e5", "d7d5"))
         assertTrue(enPassant.legalMoves().any { it.uci() == "e5d6" })

@@ -71,6 +71,12 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   surfaces within spaced touch regions, and the landscape panel has explicit
   12dp gaps between status, buttons, and legend.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
+- Each player's label shows the opposing pieces they have captured, in capture
+  order, matching the website. Icons occupy a wrapping row below the label only
+  when captures exist. Portrait and landscape both show the player labels.
+  Lists derive from replayed move history, including en passant and captured
+  promoted pieces, so undo, mistake rewinds, restored saves, and board flips
+  remain consistent without additional saved state.
 - Suggestion and selection borders stay inset inside their squares, including
   when the board is flipped. Theme presets and the footer stay visible, with
   custom RGB sliders under an expandable dropdown.
