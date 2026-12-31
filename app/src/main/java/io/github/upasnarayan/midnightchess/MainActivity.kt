@@ -127,8 +127,9 @@ private fun CenteredBoardLayout(
         val legend = measurables[5].measure(controls)
         val actions = measurables[6].measure(controls)
         val padding = (height * .03f).roundToInt().coerceIn(8.dp.roundToPx(), 32.dp.roundToPx())
+        val legendGap = (padding / 2).coerceIn(8.dp.roundToPx(), 12.dp.roundToPx())
         val topMinimum = top.height + turn.height + opponent.height + 2 * padding
-        val bottomMinimum = player.height + legend.height + actions.height + 2 * padding
+        val bottomMinimum = player.height + legend.height + actions.height + 2 * padding + 2 * legendGap
         val side = minOf(width, (height - 2 * maxOf(topMinimum, bottomMinimum)).coerceAtLeast(0))
         val square = measurables[3].measure(Constraints.fixed(side, side))
         val region = (height - side) / 2
@@ -202,7 +203,8 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                                 GameHeader({ dialog = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
                                 Row(Modifier.weight(1f).fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight(), compact = true)
-                                    Column(Modifier.width(250.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                                    Column(Modifier.width(250.dp).fillMaxHeight(),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                                         GameStatus(vm)
                                         MainActions(vm, { dialog = it }, spacious = false)
                                         BoardLegend(palette)
@@ -779,19 +781,22 @@ private fun NumberField(label: String, value: String, change: (String) -> Unit, 
 private fun DialogAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     outlined: Boolean = false, enabled: Boolean = true, compact: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
-    val actionModifier = modifier.fillMaxWidth().heightIn(min = if (compact) 40.dp else 48.dp).testTag("action-$label")
-    val padding = PaddingValues(horizontal = if (compact) 4.dp else 12.dp, vertical = if (compact) 6.dp else 10.dp)
+    val actionModifier = (if (compact) modifier.heightIn(min = 48.dp).padding(vertical = 4.dp) else modifier)
+        .fillMaxWidth().heightIn(min = if (compact) 40.dp else 48.dp).testTag("action-$label")
+    val padding = PaddingValues(horizontal = if (compact) 4.dp else 12.dp, vertical = if (compact) 4.dp else 10.dp)
     val shape = if (compact) RoundedCornerShape(8.dp) else ButtonDefaults.shape
     val content: @Composable RowScope.() -> Unit = {
         Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge)
     }
-    if (outlined) OutlinedButton(onClick, actionModifier, enabled = enabled, contentPadding = padding, shape = shape,
-        border = BorderStroke(1.dp, if (enabled) scheme.primary else scheme.onSurface.copy(alpha = .4f)),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = scheme.surface, contentColor = scheme.primary,
-            disabledContainerColor = scheme.surface, disabledContentColor = scheme.onSurface.copy(alpha = .55f)),
-        content = content)
-    else Button(onClick, actionModifier, enabled = enabled, contentPadding = padding, shape = shape, content = content)
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (compact) 0.dp else 48.dp) {
+        if (outlined) OutlinedButton(onClick, actionModifier, enabled = enabled, contentPadding = padding, shape = shape,
+            border = BorderStroke(1.dp, if (enabled) scheme.primary else scheme.onSurface.copy(alpha = .4f)),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = scheme.surface, contentColor = scheme.primary,
+                disabledContainerColor = scheme.surface, disabledContentColor = scheme.onSurface.copy(alpha = .55f)),
+            content = content)
+        else Button(onClick, actionModifier, enabled = enabled, contentPadding = padding, shape = shape, content = content)
+    }
 }
 
 @Composable

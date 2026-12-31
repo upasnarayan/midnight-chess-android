@@ -66,6 +66,10 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   Turn status is centered between the header and opponent label. The larger
   11sp legend is centered between the player label and actions. The board uses
   the largest centered square that leaves room for those measured elements.
+  The legend reserves at least half of padding A (bounded to 8–12dp) above and
+  below, including on short screens. Main buttons use slimmer 40dp visual
+  surfaces within spaced touch regions, and the landscape panel has explicit
+  12dp gaps between status, buttons, and legend.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Suggestion and selection borders stay inset inside their squares, including
   when the board is flipped. Theme presets and the footer stay visible, with

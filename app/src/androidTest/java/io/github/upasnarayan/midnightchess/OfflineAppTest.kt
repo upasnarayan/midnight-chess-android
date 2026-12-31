@@ -196,6 +196,7 @@ class OfflineAppTest {
             val turn = compose.onNodeWithTag("game-status").getUnclippedBoundsInRoot()
             val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
             val padding = ((content.bottom - content.top) * .03f).coerceIn(8.dp, 32.dp)
+            val legendGap = (padding / 2).coerceIn(8.dp, 12.dp)
             val boardCenter = (board.top + board.bottom) / 2
             val screenCenter = (screen.top + screen.bottom) / 2
             assertTrue("Center the actual chessboard, not the combined group: board=$boardCenter screen=$screenCenter",
@@ -213,10 +214,13 @@ class OfflineAppTest {
                 kotlin.math.abs((legendCenter - (player.bottom + actionGroup.top) / 2).value) <= 1f)
             assertTrue("Upper elements must not overlap", header.bottom <= turn.top && turn.bottom <= opponent.top)
             assertTrue("Lower elements must not overlap", player.bottom <= legend.top && legend.bottom <= actionGroup.top)
+            assertTrue("Legend needs padding above and below",
+                legend.top - player.bottom >= legendGap - 1.dp &&
+                    actionGroup.top - legend.bottom >= legendGap - 1.dp)
             val topMinimum = (header.bottom - header.top) + (turn.bottom - turn.top) +
                 (opponent.bottom - opponent.top) + padding * 2
             val bottomMinimum = (player.bottom - player.top) + (legend.bottom - legend.top) +
-                (actionGroup.bottom - actionGroup.top) + padding * 2
+                (actionGroup.bottom - actionGroup.top) + padding * 2 + legendGap * 2
             val expectedSide = minOf(content.right - content.left,
                 (content.bottom - content.top - maxOf(topMinimum, bottomMinimum) * 2).coerceAtLeast(0.dp))
             assertTrue("Board must use the largest square compatible with centered control regions",
@@ -260,6 +264,17 @@ class OfflineAppTest {
             shell("settings put system font_scale $originalFontScale")
             shell("wm size reset")
         }
+    }
+
+    @Test fun slimmerMainButtonRetainsTouchAreaOutsideItsVisibleSurface() {
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
+        val screen = compose.onNodeWithTag("game-screen").fetchSemanticsNode().boundsInRoot
+        val button = compose.onNodeWithTag("action-New game").fetchSemanticsNode().boundsInRoot
+        val density = compose.activity.resources.displayMetrics.density
+        compose.onNodeWithTag("game-screen").performTouchInput {
+            click(Offset(button.center.x - screen.left, button.top - screen.top - 2 * density))
+        }
+        compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
     }
 
     @Test fun entryButtonsAndBoardFitSmallPortraitAndLandscapeWithoutScrolling() {
