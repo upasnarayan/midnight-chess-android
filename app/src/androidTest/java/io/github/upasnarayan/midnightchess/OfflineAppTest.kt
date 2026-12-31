@@ -19,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import com.github.bhlangonijr.chesslib.Square
 import java.io.File
+import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class OfflineAppTest {
@@ -195,8 +196,12 @@ class OfflineAppTest {
             val player = compose.onNodeWithTag("player-label").getUnclippedBoundsInRoot()
             val turn = compose.onNodeWithTag("game-status").getUnclippedBoundsInRoot()
             val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
-            val padding = ((content.bottom - content.top) * .03f).coerceIn(8.dp, 32.dp)
-            val legendGap = (padding / 2).coerceIn(8.dp, 12.dp)
+            val pixelDensity = compose.activity.resources.displayMetrics.density
+            val paddingPixels = ((content.bottom - content.top).value * pixelDensity * .03f).roundToInt()
+                .coerceIn((8 * pixelDensity).roundToInt(), (32 * pixelDensity).roundToInt())
+            val padding = (paddingPixels / pixelDensity).dp
+            val legendGap = ((paddingPixels / 2).coerceIn((8 * pixelDensity).roundToInt(),
+                (12 * pixelDensity).roundToInt()) / pixelDensity).dp
             val boardCenter = (board.top + board.bottom) / 2
             val screenCenter = (screen.top + screen.bottom) / 2
             assertTrue("Center the actual chessboard, not the combined group: board=$boardCenter screen=$screenCenter",
@@ -223,7 +228,7 @@ class OfflineAppTest {
                 (actionGroup.bottom - actionGroup.top) + padding * 2 + legendGap * 2
             val expectedSide = minOf(content.right - content.left,
                 (content.bottom - content.top - maxOf(topMinimum, bottomMinimum) * 2).coerceAtLeast(0.dp))
-            assertTrue("Board must use the largest square compatible with centered control regions",
+            assertTrue("Board must use the largest square compatible with centered control regions: actual=$width expected=$expectedSide",
                 kotlin.math.abs((width - expectedSide).value) <= 1.5f)
             assertTrue("Header controls must stay centered with the board",
                 kotlin.math.abs(((header.left + header.right) / 2 - (board.left + board.right) / 2).value) <= 1f)
