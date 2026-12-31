@@ -159,6 +159,13 @@ Play App Signing, choose a release version, test on real devices, prepare store
 assets/support details, and complete current Play Console policy declarations.
 The app is not automatically published to Google Play by CI.
 
+The manually dispatched **Capture Play Store screenshots** workflow captures four
+unaltered native screens each at 1080x1920 (phone), 1920x1080 (7-inch-class
+tablet layout), and 2560x1440 (10-inch-class tablet layout). Logical densities
+exercise the responsive layouts; these are emulator configurations, not physical
+hardware certifications. The artifact includes dimensions and board bounds.
+Its screenshot test is skipped unless explicitly enabled by that workflow.
+
 The Android privacy policy is bundled for offline reading under **About →
 Privacy policy** and published at
 https://upasnarayan.github.io/midnight-chess/android-privacy.html for Play Console.
