@@ -232,11 +232,17 @@ coverage of every chess position, device, accessibility service, or failure mode
 Only the PGN chooser launch is intercepted; no game is sent to another app.
 
 In repository **Settings → Rules → Rulesets**, protect `main`: require a pull
-request, at least one approving review, dismissal of stale approvals on changes,
-and the **Visual review complete** status check. Do not allow direct-push bypass
-for ordinary changes. The workflow supplies evidence; only the reviewer can
-decide whether the GIFs look acceptable. A one-screen smoke test intentionally
-does not pass the full-review check.
+request and the **Visual review complete** status check. If another reviewer is
+available, require an approving review with stale approvals dismissed on changes.
+GitHub does not allow authors to approve their own PRs. For a sole-maintainer
+PR authored by your account, review the evidence and leave the exact comment
+`GIFs approved: <PR-head-SHA>` instead; the evidence comment supplies that text.
+Do not require an impossible self-review in branch rules. The release guard
+accepts either an authorized approving review or that explicit approval comment,
+only for the exact tested head and after the visual run completed.
+It refuses direct pushes, missing full-matrix evidence, and stale approvals.
+The workflow supplies evidence; only the reviewer decides whether the GIFs look
+acceptable. A two-screen smoke run does not pass the PR's full-review check.
 
 Once an approved app PR is merged, **Release approved app version** creates a
 GitHub release only if its version tag does not already exist. That dispatches

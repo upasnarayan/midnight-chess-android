@@ -15,6 +15,7 @@ on:
 permissions:
   contents: write
   actions: write
+  pull-requests: read
 concurrency:
   group: release-approved-app-version
   cancel-in-progress: false
@@ -24,6 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Require merged PR, exact-commit visual evidence, and GIF approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 visual-review/release_guard.py
       - name: Create only a new app version and start internal publishing
         env:
           GH_TOKEN: ${{ github.token }}

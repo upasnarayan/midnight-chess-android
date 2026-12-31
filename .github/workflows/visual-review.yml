@@ -1,14 +1,6 @@
 name: Visual release review
 on:
   pull_request:
-    paths:
-      - app/**
-      - engine/**
-      - rules/**
-      - visual-review/**
-      - .github/workflows/**
-      - '*.gradle.kts'
-      - gradle.properties
   workflow_dispatch:
     inputs:
       source_ref:
@@ -38,7 +30,33 @@ jobs:
       matrix: ${{ steps.profiles.outputs.matrix }}
       source_sha: ${{ steps.source.outputs.sha }}
       screen_set: ${{ steps.profiles.outputs.screen_set }}
+      record: ${{ steps.scope.outputs.record }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: review-tools
+      - name: Test release-approval safeguards
+        run: python3 -m unittest discover -s review-tools/visual-review -p 'test_*.py' -v
+      - name: Determine whether app changes need recordings
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          record = True
+          if os.environ["PR_NUMBER"]:
+              pages = json.loads(subprocess.check_output([
+                  "gh", "api", "--paginate", "--slurp",
+                  f"repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{os.environ['PR_NUMBER']}/files?per_page=100"]))
+              names = [entry["filename"] for page in pages for entry in page]
+              record = any(name.startswith(("app/", "engine/", "rules/")) or
+                           name.endswith(".gradle.kts") or name == "gradle.properties" for name in names)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("record=" + str(record).lower() + "\n")
+          PY
       - name: Resolve exact app commit
         id: source
         env:
@@ -65,7 +83,7 @@ jobs:
               ("tablet-landscape-1280x800", 1280, 800, 240, 1),
           ]
           if os.environ["SCREEN_SET"] == "smoke":
-              profiles = profiles[:1]
+              profiles = [profiles[0], profiles[5]]
           elif os.environ["SCREEN_SET"] != "all":
               raise SystemExit("screen_set must be smoke or all")
           matrix = {"include": [dict(zip(("name", "width", "height", "density", "font"), row)) for row in profiles]}
@@ -75,6 +93,7 @@ jobs:
           PY
   record:
     needs: prepare
+    if: needs.prepare.outputs.record == 'true'
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -119,13 +138,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          VISUAL_PROFILE: ${{ toJSON(matrix) }}
         with:
           api-level: 35
           arch: x86_64
           profile: pixel_2
           disable-animations: false
           script: |
-            python3 review-tools/visual-review/record.py --source app-source --output visual-evidence/${{ matrix.name }} --profile '${{ toJSON(matrix) }}' --commit '${{ needs.prepare.outputs.source_sha }}' --harness '${{ github.workflow_sha }}'
+            python3 review-tools/visual-review/record.py --source app-source --output visual-evidence/${{ matrix.name }} --profile "$VISUAL_PROFILE" --commit '${{ needs.prepare.outputs.source_sha }}' --harness '${{ github.workflow_sha }}'
       - name: Upload GIFs, original MP4s, stills, and coverage
         if: always()
         uses: actions/upload-artifact@v4
@@ -146,7 +167,7 @@ jobs:
           echo "Open README.html for GIFs and coverage. Failed steps remain marked in manifest.json; inspect original MP4s for full-resolution motion." >> "$GITHUB_STEP_SUMMARY"
   review-complete:
     name: Visual review complete
-    if: always()
+    if: always() && github.event_name == 'pull_request'
     needs: [prepare, record]
     runs-on: ubuntu-latest
     permissions:
@@ -169,11 +190,14 @@ jobs:
           base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
           lines = ["## Visual review evidence", "", f"App commit: `{os.environ['APP_COMMIT']}`", "",
                    f"[Workflow run and checks]({base})", "",
-                   "Download a screen-size artifact and open `README.html` for the GIFs, original MP4s, stills, and per-step coverage.", ""]
+                   ("Download a screen-size artifact and open `README.html` for the GIFs, original MP4s, stills, and per-step coverage."
+                    if artifacts else "No app changes in this PR. Infrastructure pilot recordings can be linked separately."), ""]
           for artifact in sorted(artifacts, key=lambda a: a["name"]):
               lines.append(f"- [{artifact['name']}]({base}/artifacts/{artifact['id']})")
           lines += ["", "A passing check means the recorded assertions passed, not that the layout is aesthetically approved.",
-                    "Review the GIFs and approve the PR before merging. Artifacts expire after 30 days."]
+                    "Review the GIFs before merging. Artifacts expire after 30 days.",
+                    "If you are the PR author, GitHub does not allow approving your own PR. After review, you can leave this exact approval comment:",
+                    "", "`GIFs approved: " + os.environ["APP_COMMIT"] + "`"]
           (Path(os.environ["RUNNER_TEMP"]) / "visual-comment.md").write_text("\n".join(lines))
           PY
           gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/visual-comment.md"
@@ -182,8 +206,24 @@ jobs:
           PREPARE: ${{ needs.prepare.result }}
           RECORD: ${{ needs.record.result }}
           SCREEN_SET: ${{ needs.prepare.outputs.screen_set }}
+          NEEDS_RECORDING: ${{ needs.prepare.outputs.record }}
         run: |
+          if [ "$PREPARE" = success ] && [ "$NEEDS_RECORDING" = false ]; then
+            echo "No app changes: recordings are not required. Infrastructure review can use manually requested pilot artifacts."
+            exit 0
+          fi
           if [ "$PREPARE" != success ] || [ "$RECORD" != success ] || [ "$SCREEN_SET" != all ]; then
             echo "Full visual evidence is required for approval; a smoke run does not satisfy this check." >&2
             exit 1
           fi
+  pilot-complete:
+    name: Recording pilot complete
+    if: always() && github.event_name != 'pull_request'
+    needs: [prepare, record]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report pilot result without satisfying a PR approval check
+        env:
+          PREPARE: ${{ needs.prepare.result }}
+          RECORD: ${{ needs.record.result }}
+        run: test "$PREPARE" = success && test "$RECORD" = success

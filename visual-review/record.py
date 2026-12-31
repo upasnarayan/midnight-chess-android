@@ -14,7 +14,10 @@ CHAPTERS = ("01-play", "02-menus-settings", "03-training-endings")
 
 
 def run(*args, **kwargs):
-    return subprocess.run(args, check=True, text=True, capture_output=True, **kwargs).stdout.strip()
+    result = subprocess.run(args, text=True, capture_output=True, **kwargs)
+    if result.returncode:
+        raise RuntimeError(f"Command failed: {args!r}\n{result.stdout}\n{result.stderr}")
+    return result.stdout.strip()
 
 
 def adb(*args):
@@ -58,8 +61,11 @@ def main():
         adb("shell", "wm", "density", str(profile["density"]))
         adb("shell", "settings", "put", "system", "font_scale", str(profile["font"]))
         adb("shell", "settings", "put", "global", "animator_duration_scale", "1")
-        adb("install", "-r", str(args.source / "app/build/outputs/apk/debug/app-debug.apk"))
-        adb("install", "-r", str(args.source / "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"))
+        for apk in (args.source / "app/build/outputs/apk/debug/app-debug.apk",
+                    args.source / "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"):
+            if not apk.is_file():
+                raise RuntimeError(f"Built APK is missing: {apk.resolve()}")
+            adb("install", "-r", "-t", str(apk))
         adb("shell", "mkdir", "-p", "/sdcard/Download/visual-review")
         scale = min(1, 1920 / max(width, height))
         record_width = max(2, round(width * scale / 2) * 2)
@@ -81,15 +87,26 @@ def main():
                 recorder.wait(timeout=10)
                 raise RuntimeError("Could not obtain the owned screen recorder's PID")
             start = time.monotonic()
+            device_started = round(float(adb("shell", "cat", "/proc/uptime").split()[0]) * 1000)
             test = None
             recording_expired = False
             try:
                 time.sleep(.5)
-                test = subprocess.run(
-                    ["adb", "shell", "am", "instrument", "-w", "-e", "class",
-                     f"{PACKAGE}.UITourTest", "-e", "tourChapter", chapter,
-                     f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"],
-                    text=True, capture_output=True, timeout=165)
+                try:
+                    test = subprocess.run(
+                        ["adb", "shell", "am", "instrument", "-w", "-e", "class",
+                         f"{PACKAGE}.UITourTest", "-e", "tourChapter", chapter,
+                         "-e", "tourRecordingStartMs", str(device_started),
+                         f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"],
+                        text=True, capture_output=True, timeout=165)
+                except subprocess.TimeoutExpired as failure:
+                    def text(value):
+                        return value.decode(errors="replace") if isinstance(value, bytes) else value or ""
+                    test = subprocess.CompletedProcess(failure.cmd, 124, text(failure.stdout),
+                                                       text(failure.stderr) + "\nInstrumentation timed out.")
+                    entry["error"] = "Instrumentation exceeded the 165-second chapter limit."
+                    adb("shell", "am", "force-stop", PACKAGE)
+                    adb("shell", "am", "force-stop", f"{PACKAGE}.test")
                 entry["elapsedSeconds"] = round(time.monotonic() - start, 2)
                 (output / "logs" / f"{chapter}.txt").write_text(test.stdout + "\n" + test.stderr)
             finally:
@@ -102,11 +119,16 @@ def main():
             video = output / "video" / f"{chapter}.mp4"
             adb("pull", device_video, str(video))
             remote = f"/sdcard/Android/data/{PACKAGE}/files/visual-review"
-            adb("pull", f"{remote}/{chapter}.json", str(output / f"{chapter}.json"))
-            chapter_data = json.loads((output / f"{chapter}.json").read_text())
+            pulled = subprocess.run(["adb", "pull", f"{remote}/{chapter}.json", str(output / f"{chapter}.json")],
+                                    text=True, capture_output=True)
+            if pulled.returncode:
+                entry["error"] = "Chapter report unavailable: " + pulled.stderr.strip()
+                chapter_data = {"events": []}
+            else:
+                chapter_data = json.loads((output / f"{chapter}.json").read_text())
+                entry["actualConfiguration"] = {key: chapter_data[key] for key in
+                                               ("widthDp", "heightDp", "fontScale", "densityDpi")}
             entry["steps"] = chapter_data["events"]
-            entry["actualConfiguration"] = {key: chapter_data[key] for key in
-                                           ("widthDp", "heightDp", "fontScale", "densityDpi")}
             for step in entry["steps"]:
                 if "still" in step:
                     adb("pull", f"{remote}/{step['still']}", str(output / "stills" / step["still"]))
@@ -114,6 +136,9 @@ def main():
                 test is not None and test.returncode == 0 and "OK (1 test)" in test.stdout
                 and "FAILURES" not in test.stdout and not recording_expired
                 and entry["steps"] and all(step["status"] == "passed" for step in entry["steps"])
+                and all(abs(chapter_data[key] - expected) <= tolerance for key, expected, tolerance in (
+                    ("widthDp", profile["width"], 3), ("heightDp", profile["height"], 3),
+                    ("densityDpi", profile["density"], 0), ("fontScale", profile["font"], .02)))
             )
             entry["status"] = "passed" if success else "failed"
             media = json.loads(run("ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(video)))
@@ -131,12 +156,24 @@ def main():
                 str(output / "contact-sheets" / f"{chapter}.png"))
         manifest["status"] = "passed" if all(item["status"] == "passed" for item in manifest["chapters"]) else "failed"
     finally:
-        adb("shell", "wm", "size", "reset")
-        adb("shell", "wm", "density", "reset")
+        cleanup = []
+        commands = [("shell", "wm", "size", "reset"), ("shell", "wm", "density", "reset")]
         for namespace, name, value in (("system", "font_scale", original_font),
                                        ("global", "animator_duration_scale", original_motion)):
-            adb("shell", "settings", "delete" if value == "null" else "put",
-                namespace, name, *([] if value == "null" else [value]))
+            commands.append(("shell", "settings", "delete" if value == "null" else "put",
+                             namespace, name, *([] if value == "null" else [value])))
+        for command in commands:
+            result = subprocess.run(["adb", *command], text=True, capture_output=True)
+            if result.returncode:
+                cleanup.append(result.stdout + result.stderr)
+        if cleanup:
+            manifest["cleanupErrors"] = cleanup
+            manifest["status"] = "failed"
+        attempted = {item["id"] for item in manifest["chapters"]}
+        for chapter in CHAPTERS:
+            if chapter not in attempted:
+                manifest["chapters"].append({"id": chapter, "status": "not-run", "steps": [],
+                                             "error": "An earlier recording/setup failure prevented this chapter."})
         manifest["files"] = [
             {"path": str(path.relative_to(output)), "bytes": path.stat().st_size,
              "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
@@ -151,6 +188,7 @@ def main():
                 f"<td>{html.escape(step['status'])}</td></tr>" for step in entry["steps"])
             sections.append(
                 f"<h2>{chapter}: {entry['status']}</h2><img src='gifs/{chapter}.gif' alt='{chapter} recording'>"
+                f"<p>{html.escape(entry.get('error', ''))}</p>"
                 f"<p><a href='video/{chapter}.mp4'>Original MP4</a> · "
                 f"<a href='contact-sheets/{chapter}.png'>Contact sheet</a></p>"
                 f"<table><tr><th>Step</th><th>Coverage</th><th>Status</th></tr>{rows}</table>")
