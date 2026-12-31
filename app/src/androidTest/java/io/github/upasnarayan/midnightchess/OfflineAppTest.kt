@@ -156,9 +156,10 @@ class OfflineAppTest {
         val config = compose.activity.resources.configuration
         if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
             val boardArea = compose.onNodeWithTag("board-area").getUnclippedBoundsInRoot()
+            val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
             val actions = compose.onNodeWithText("New game").getUnclippedBoundsInRoot()
             assertTrue("Portrait actions must follow the board without a stretched blank gap",
-                actions.top - boardArea.bottom < 64.dp)
+                actions.top - maxOf(boardArea.bottom, legend.bottom) < 28.dp)
         }
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")

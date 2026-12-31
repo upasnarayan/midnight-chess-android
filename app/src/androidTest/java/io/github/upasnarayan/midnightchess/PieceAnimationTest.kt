@@ -83,6 +83,7 @@ class PieceAnimationTest {
         val start = SystemClock.elapsedRealtime()
         repeat(6) { index ->
             SystemClock.sleep(40)
+            compose.mainClock.advanceTimeByFrame()
             val screenshot = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
             images += screenshot
             val center = whitePawnCenter(screenshot, from, to)
@@ -167,7 +168,9 @@ class PieceAnimationTest {
         val vm = localGame()
         val before = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
         compose.activityRule.scenario.onActivity { vm.flip() }
+        compose.mainClock.advanceTimeByFrame()
         SystemClock.sleep(100)
+        compose.mainClock.advanceTimeByFrame()
         val middle = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
         compose.waitUntil(10000) { vm.boardFlipMotion == null }
         val after = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())

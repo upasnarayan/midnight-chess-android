@@ -540,7 +540,7 @@ private suspend fun animatePieceMovement(onProgress: (Float) -> Unit) = suspendC
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 private fun BoardLegend(palette: BoardPalette) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+    FlowRow(Modifier.fillMaxWidth().testTag("board-legend"), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Legend(palette.whiteTrail, "White's last move")
         Legend(palette.blackTrail, "Black's last move")
