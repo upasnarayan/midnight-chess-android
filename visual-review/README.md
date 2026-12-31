@@ -3,6 +3,9 @@
 This infrastructure is proposed for review before it becomes release policy.
 The reviewer may change the flows, assertions, sizes, recording quality, or
 approval requirements in the infrastructure PR. The app-change PR depends on it.
+Keep app PRs up to date with their target before final review. The release guard
+rejects an untested app/build change introduced by the merge itself, even when
+the PR head had passing evidence.
 
 ## What this does and does not mean
 

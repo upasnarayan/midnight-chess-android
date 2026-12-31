@@ -12,6 +12,7 @@ class ReleaseGuardTest(unittest.TestCase):
             f"repos/{REPO}/commits/{SHA}/pulls": [{
                 "number": 2, "merged_at": "2026-01-03T00:00:00Z", "merge_commit_sha": SHA,
                 "base": {"ref": "main"}, "head": {"sha": HEAD}}],
+            f"repos/{REPO}/compare/{HEAD}...{SHA}": {"files": []},
             f"repos/{REPO}/actions/workflows/visual-review.yml/runs?event=pull_request&head_sha={HEAD}&status=success&per_page=30": {
                 "workflow_runs": [{"id": 7, "event": "pull_request", "head_sha": HEAD, "conclusion": "success",
                                    "updated_at": "2026-01-01T00:00:00Z", "pull_requests": [{"number": 2}]}]},
@@ -43,6 +44,12 @@ class ReleaseGuardTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Exact PR head"):
                 self.check()
             run[field] = original
+
+    def test_untested_app_changes_from_main_are_rejected(self):
+        self.responses[f"repos/{REPO}/compare/{HEAD}...{SHA}"] = {
+            "files": [{"filename": "app/src/main/java/UnexpectedChange.kt"}]}
+        with self.assertRaisesRegex(RuntimeError, "differ from the recorded PR head"):
+            self.check()
 
     def test_stale_or_unauthorized_approval_is_rejected(self):
         comment = self.responses[f"repos/{REPO}/issues/2/comments?per_page=100"][0]

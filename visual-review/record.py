@@ -214,7 +214,7 @@ def main():
         limitations = "".join(f"<li>{html.escape(value)}</li>" for value in manifest["limitations"])
         (output / "README.html").write_text(
             "<!doctype html><meta charset='utf-8'><title>Midnight Chess visual review</title>"
-            "<style>body{font:16px system-ui;max-width:1000px;margin:auto;padding:20px;background:#141817;color:#edf0e9}"
+            "<style>body{font:16px system-ui;max-width:1000px;margin:auto;padding:20px;background:#141817;color:#edf0e9;overflow-wrap:anywhere}"
             "img{max-width:100%;height:auto}a{color:#c5e99a}td,th{border:1px solid #63775e;padding:8px;text-align:left}"
             "table{border-collapse:collapse}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}"
             "figure{margin:0}figcaption{font-size:13px;margin:8px 0}details{margin:12px 0}summary{cursor:pointer}"

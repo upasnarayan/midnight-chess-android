@@ -41,7 +41,7 @@ def build(downloads, output, profiles, commit):
     (output / "manifest.json").write_text(json.dumps(summary, indent=2) + "\n")
     (output / "index.html").write_text(
         "<!doctype html><meta charset='utf-8'><title>Midnight Chess visual review</title>"
-        "<style>body{font:17px system-ui;max-width:1000px;margin:auto;padding:24px;background:#141817;color:#edf0e9}"
+        "<style>body{font:17px system-ui;max-width:1000px;margin:auto;padding:24px;background:#141817;color:#edf0e9;overflow-wrap:anywhere}"
         "a{color:#c5e99a}ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;padding:0}"
         "li{list-style:none;padding:20px;border:1px solid #63775e;border-radius:8px;line-height:1.6}</style>"
         f"<h1>Visual review: {summary['status']}</h1><p>App commit: {html.escape(commit)}</p>"
