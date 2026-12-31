@@ -146,7 +146,7 @@ it, then open Midnight Chess. You do not need Android Studio or Copilot installe
 The APK includes the native Lite engine and its model; its size is shown with the release.
 After installing, airplane mode can be used to verify offline play and training.
 
-Pre-releases are debug-signed test builds for 64-bit Android phones, not Play
+Pre-releases are debug-signed test builds for supported Android phones, not Play
 Store releases. Test signing keys can differ between CI builds; Android may
 require uninstalling an earlier test build, which also removes its saved game.
 Share the PGN before uninstalling if you want to keep a game.
@@ -159,6 +159,8 @@ Requires JDK 17, Android SDK 36, NDK 28.2.13676358, CMake 3.22.1, and Python 3.
 git clone --recurse-submodules https://github.com/upasnarayan/midnight-chess-android.git
 cd midnight-chess-android
 ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
+python3 -m unittest discover -s scripts -p 'test_verify_native_package.py'
+python3 scripts/verify_native_package.py app/build/outputs/apk/debug/*.apk app/build/outputs/bundle/release/*.aab
 ./gradlew connectedDebugAndroidTest
 ```
 
@@ -169,15 +171,16 @@ before embedding it. No model download or extraction is required at build time
 or runtime. Initial dependency and SDK installation still needs internet access.
 Model provenance and the source release checksum are recorded in `licenses/NOTICE.txt`.
 
-GitHub Actions runs JVM tests, lint, both ABI builds, and emulator tests.
+GitHub Actions runs JVM tests, lint, all three ABI builds, and emulator tests.
 The build artifact contains a debug-signed APK for device testing, an **unsigned**
 release AAB, and reports. The debug APK is not a production Play Store release.
 No production signing credentials are present in this repository.
 CI verifies that both APK and AAB include `armeabi-v7a`, `arm64-v8a`, and
-`x86_64` engine libraries, with the correct ELF class/machine, one embedded
-Lite model per ABI, and appropriate native loading alignment. Emulator tests
-run on x86-64; ARMv7 runtime behavior must also be checked on a physical
-32-bit ARM Android device before treating that configuration as validated.
+`x86_64` engine libraries, with one embedded Lite model per ABI. It checks every
+packaged native library for the correct ELF class/machine and native loading
+alignment. Emulator tests run on x86-64; ARMv7 runtime behavior must also be
+checked on a physical 32-bit ARM Android device before treating that
+configuration as validated.
 
 ## Google Play
 
