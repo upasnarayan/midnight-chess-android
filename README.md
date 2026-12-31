@@ -48,6 +48,11 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - A screen-fitting board with always-visible New game, Training, History,
   Suggest move, Undo move, and Flip board entry buttons. Theme and About stay
   in the header. Landscape places the action panel beside the board.
+- Website-style header branding: a rounded knight badge and a single-line
+  **midnight**chess. wordmark that sizes to the available space. The badge and
+  dot use the selected theme accent, including custom RGB colors, while the
+  text retains readable light and muted colors. Header spacing and board
+  centering are unchanged.
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
   Compact player labels and legend line heights leave the board nearly the full

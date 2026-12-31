@@ -51,6 +51,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -285,7 +293,24 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
 @Composable
 private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.testTag("game-header"), verticalAlignment = Alignment.CenterVertically) {
-        Text("Midnight Chess", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        val colors = MaterialTheme.colorScheme
+        Row(Modifier.weight(1f).padding(end = 8.dp).testTag("header-brand"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(32.dp).background(colors.primary, RoundedCornerShape(9.dp))
+                .testTag("brand-badge").clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+                Text("\u265e", color = colors.onPrimary, fontSize = (28 / LocalDensity.current.fontScale).sp,
+                    lineHeight = (32 / LocalDensity.current.fontScale).sp)
+            }
+            BasicText(buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("midnight") }
+                withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = colors.onSurfaceVariant)) { append("chess") }
+                withStyle(SpanStyle(color = colors.primary)) { append(".") }
+            }, modifier = Modifier.weight(1f).testTag("brand-wordmark").semantics { heading() },
+                style = TextStyle(color = colors.onSurface, fontFamily = FontFamily.SansSerif, letterSpacing = (-.7).sp),
+                maxLines = 1, softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 23.sp, stepSize = .5.sp))
+        }
         TextButton(onClick = { showDialog("theme") }) { Text("Theme") }
         TextButton(onClick = { showDialog("about") }) { Text("About") }
     }

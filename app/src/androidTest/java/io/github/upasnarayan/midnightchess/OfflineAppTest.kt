@@ -99,6 +99,39 @@ class OfflineAppTest {
         }
     }
 
+    @Test fun headerBrandUsesTheSelectedAccentForItsBadgeAndDot() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        val originalTheme = vm.state.theme
+        try {
+            for (hex in listOf("#c5e99a", "#a2c7eb", "#c7a2eb", "#eba2bb", "#ebcda2", "#a2ebeb",
+                "#123456", "#000000", "#ffffff")) {
+                compose.runOnIdle { vm.setTheme(hex) }
+                compose.waitForIdle()
+                val accent = boardPalette(hex).accent
+                val badge = compose.onNodeWithTag("brand-badge").assertIsDisplayed().captureToImage().toPixelMap()
+                assertEquals("Badge must follow $hex", accent.toArgb(), badge[badge.width / 2, 2].toArgb())
+                assertTrue("The knight must be visible", (0 until badge.height).any { y ->
+                    (0 until badge.width).any { x -> badge[x, y].toArgb() == 0xff141817.toInt() }
+                })
+                val wordmark = compose.onNodeWithTag("brand-wordmark").assertIsDisplayed()
+                val layouts = mutableListOf<TextLayoutResult>()
+                wordmark.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                val layout = layouts.single()
+                val dot = layout.getBoundingBox(layout.layoutInput.text.lastIndex)
+                val pixels = wordmark.captureToImage().toPixelMap()
+                assertTrue("Wordmark dot must follow $hex", (dot.top.toInt().coerceAtLeast(0) until
+                    kotlin.math.ceil(dot.bottom).toInt().coerceAtMost(pixels.height)).any { y ->
+                    (dot.left.toInt().coerceAtLeast(0) until
+                        kotlin.math.ceil(dot.right).toInt().coerceAtMost(pixels.width)).any { x ->
+                        pixels[x, y].toArgb() == accent.toArgb()
+                    }
+                })
+            }
+        } finally { compose.runOnIdle { vm.setTheme(originalTheme) } }
+    }
+
     @Test fun liteModelIsEmbeddedWithoutCreatingASecondDataCopy() {
         runBlocking {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -122,7 +155,7 @@ class OfflineAppTest {
     private fun assertMainControlsFit() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val screen = compose.onNodeWithTag("game-screen").getUnclippedBoundsInRoot()
-        val labels = listOf("New game", "Training", "History", "Suggest move", "Undo move", "Flip board", "Theme", "About")
+        val labels = listOf("midnightchess.", "New game", "Training", "History", "Suggest move", "Undo move", "Flip board", "Theme", "About")
         for (label in labels) {
             val node = compose.onNodeWithText(label).assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
