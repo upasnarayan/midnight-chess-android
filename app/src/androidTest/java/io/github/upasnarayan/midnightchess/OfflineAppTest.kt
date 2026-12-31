@@ -219,9 +219,37 @@ class OfflineAppTest {
                 assertEquals(board.right.value, strip.right.value, 1f)
             }
             assertTrue(opponent.bottom <= board.top && board.bottom <= player.top)
+            val header = compose.onNodeWithTag("game-header").getUnclippedBoundsInRoot()
+            val turn = compose.onNodeWithTag("game-status").getUnclippedBoundsInRoot()
+            val actions = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
+            assertEquals("Turn status must sit midway between header and opponent",
+                ((header.bottom + opponent.top) / 2).value, ((turn.top + turn.bottom) / 2).value, 1f)
+            if (compose.onAllNodesWithText("White to move").fetchSemanticsNodes().isNotEmpty()) {
+                assertEquals("Turn text must share the player label's left edge", opponent.left.value,
+                    compose.onNodeWithText("White to move").getUnclippedBoundsInRoot().left.value, 1f)
+            }
+            if (full) {
+                val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
+                assertEquals("Legend must sit midway between player and buttons",
+                    ((player.bottom + actions.top) / 2).value, ((legend.top + legend.bottom) / 2).value, 1f)
+            }
+            if (config.screenHeightDp >= 740) {
+                val padding = ((screen.bottom - screen.top) * .03f).coerceIn(8.dp, 32.dp)
+                assertEquals("Header keeps screen-relative top padding",
+                    padding.value, (header.top - screen.top).value, 1f)
+                assertEquals("Buttons keep screen-relative bottom padding",
+                    padding.value, (screen.bottom - actions.bottom).value, 1f)
+            }
         } else {
             val controls = compose.onNodeWithTag("left-controls").getUnclippedBoundsInRoot()
             assertTrue("Landscape controls must be left of the board", controls.right <= board.left)
+            if (!full && controls.right - controls.left < 240.dp) {
+                val options = compose.onNodeWithText("Options").getUnclippedBoundsInRoot()
+                val undo = compose.onNodeWithText("Undo").getUnclippedBoundsInRoot()
+                assertTrue("Options belongs on the second row", options.top >= undo.bottom)
+                assertEquals("Options is centered in the left rail", ((controls.left + controls.right) / 2).value,
+                    ((options.left + options.right) / 2).value, 1f)
+            }
         }
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")

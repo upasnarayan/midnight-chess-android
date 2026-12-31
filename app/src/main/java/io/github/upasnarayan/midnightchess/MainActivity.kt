@@ -38,9 +38,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -62,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import android.view.animation.PathInterpolator
@@ -89,6 +95,61 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent { MidnightApp() }
+    }
+}
+
+@Composable
+private fun SpacedPortrait(
+    height: Dp,
+    header: @Composable () -> Unit,
+    status: @Composable () -> Unit,
+    opponent: @Composable () -> Unit,
+    player: @Composable () -> Unit,
+    legend: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+    board: @Composable () -> Unit
+) {
+    Layout(Modifier.fillMaxSize().padding(horizontal = 8.dp).verticalScroll(rememberScrollState())
+        .testTag("portrait-content"), content = {
+        Box { header() }
+        Box { status() }
+        Box(Modifier.testTag("opponent-label")) { opponent() }
+        Box { board() }
+        Box(Modifier.testTag("player-label")) { player() }
+        Box { legend() }
+        Box { actions() }
+    }) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val controls = Constraints(minWidth = width, maxWidth = width)
+        val measured = measurables.mapIndexed { index, measurable ->
+            measurable.measure(if (index == 3) Constraints.fixed(width, width) else controls)
+        }
+        val (header, turn, opponent) = measured.take(3)
+        val board = measured[3]
+        val player = measured[4]
+        val legend = measured[5]
+        val actions = measured[6]
+        val viewport = height.roundToPx()
+        val gap = 4.dp.roundToPx()
+        val elements = measured.sumOf { it.height }
+        val padding = ((viewport * .03f).roundToInt().coerceIn(8.dp.roundToPx(), 32.dp.roundToPx()))
+            .coerceAtMost(((viewport - elements - 6 * gap) / 2).coerceAtLeast(gap))
+        val total = maxOf(viewport, elements + 6 * gap + 2 * padding)
+        val extra = total - elements - 6 * gap - 2 * padding
+        val headerY = padding
+        val opponentY = headerY + header.height + turn.height + 2 * gap + (extra * .45f).roundToInt()
+        val boardY = opponentY + opponent.height + gap
+        val playerY = boardY + board.height + gap
+        val actionsY = total - padding - actions.height
+        layout(width, total) {
+            header.placeRelative(0, headerY)
+            turn.placeRelative(0, (headerY + header.height + opponentY - turn.height) / 2)
+            opponent.placeRelative(0, opponentY)
+            board.placeRelative(0, boardY)
+            player.placeRelative(0, playerY)
+            legend.placeRelative(0, (playerY + player.height + actionsY - legend.height) / 2)
+            actions.placeRelative(0, actionsY)
+        }
     }
 }
 
@@ -128,22 +189,17 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
             val side = (maxWidth - 16.dp).coerceAtLeast(1.dp)
             val compact = maxHeight - side < 284.dp * fontScale
             val inlineCaptures = maxHeight < 640.dp
-            Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp).testTag("portrait-content"),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    GameHeader(showDialog, Modifier.fillMaxWidth(), compact)
-                    GameStatus(vm)
-                    Box(Modifier.testTag("opponent-label")) { PlayerLabel(top, vm, inlineCaptures) }
-                    BoardArea(vm, palette, Modifier.size(side), compact = true)
-                    Box(Modifier.testTag("player-label")) { PlayerLabel(top.flip(), vm, inlineCaptures) }
-                    if (!compact) {
-                        BoardLegend(palette)
-                        MainActions(vm, showDialog, spacious = false)
-                    }
-                }
-                if (compact) CompactActions(vm, showDialog)
-            }
+            SpacedPortrait(maxHeight,
+                header = { GameHeader(showDialog, Modifier.fillMaxWidth(), compact) },
+                status = { GameStatus(vm) },
+                opponent = { PlayerLabel(top, vm, inlineCaptures) },
+                player = { PlayerLabel(top.flip(), vm, inlineCaptures) },
+                legend = { if (!compact) BoardLegend(palette) },
+                actions = {
+                    if (compact) CompactActions(vm, showDialog)
+                    else MainActions(vm, showDialog, spacious = false)
+                },
+                board = { BoardArea(vm, palette, Modifier.size(side), compact = true) })
         }
     }
 }
@@ -390,8 +446,25 @@ private fun GameStatus(vm: ChessViewModel) {
         !vm.state.computer || (board.sideToMove == Side.BLACK) == vm.state.humanWhite -> Color(0xfff2c14e)
         else -> Color(0xff9db4d0)
     }
+    val animations = rememberSystemAnimationsEnabled()
+    var previouslyFinished by remember { mutableStateOf(finished) }
+    var reveal by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(finished, animations) {
+        val animate = finished && !previouslyFinished && animations
+        previouslyFinished = finished
+        if (animate) {
+            reveal = 0f
+            animatePieceMovement(duration = 650) { reveal = it }
+        } else reveal = 1f
+    }
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).testTag("game-status")
-        .background(background, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp)
+        .clip(RoundedCornerShape(6.dp))
+        .background(if (finished) Color(0xffadb4af) else Color.Transparent)
+        .drawWithContent {
+            if (finished) clipRect(right = size.width * reveal) { drawRect(background) }
+            drawContent()
+        }
+        .padding(horizontal = if (finished) 8.dp else 0.dp)
         .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically) {
             Text(vm.busy ?: board.resultLabel(vm.state.computer, vm.state.humanWhite), Modifier.weight(1f),
@@ -418,7 +491,9 @@ private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labelStyle = if (maxWidth < 240.dp) MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp)
             else MaterialTheme.typography.labelLarge
-        Row(Modifier.fillMaxWidth().testTag("main-actions"),
+        val stackedOptions = maxWidth < 240.dp
+        Column(Modifier.fillMaxWidth().testTag("main-actions"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedButton(vm::undo, Modifier.weight(1f).heightIn(min = 48.dp),
                 enabled = canUndo, colors = outlinedColors,
@@ -428,8 +503,12 @@ private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
                 enabled = canSuggest, colors = outlinedColors,
                 border = BorderStroke(1.dp, if (canSuggest) colors.primary else colors.onSurface.copy(alpha = .4f)),
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) { Text("Suggest", style = labelStyle) }
-            Button({ showDialog("options") }, Modifier.weight(1f).heightIn(min = 48.dp),
+            if (!stackedOptions) Button({ showDialog("options") }, Modifier.weight(1f).heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) { Text("Options", style = labelStyle) }
+        }
+        if (stackedOptions) Button({ showDialog("options") },
+            Modifier.align(Alignment.CenterHorizontally).widthIn(min = 96.dp).heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Options", style = labelStyle) }
         }
     }
 }
@@ -625,9 +704,9 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     }
 }
 
-private suspend fun animatePieceMovement(onProgress: (Float) -> Unit) = suspendCancellableCoroutine<Unit> { continuation ->
+private suspend fun animatePieceMovement(duration: Long = 480, onProgress: (Float) -> Unit) = suspendCancellableCoroutine<Unit> { continuation ->
     val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 480
+        this.duration = duration
         interpolator = PathInterpolator(.25f, .7f, .25f, 1f)
         addUpdateListener { onProgress(it.animatedValue as Float) }
         addListener(object : AnimatorListenerAdapter() {

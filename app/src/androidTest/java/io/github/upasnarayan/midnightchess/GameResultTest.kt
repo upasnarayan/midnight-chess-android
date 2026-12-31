@@ -1,6 +1,9 @@
 package io.github.upasnarayan.midnightchess
 
 import android.graphics.Bitmap
+import android.animation.ValueAnimator
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
@@ -66,5 +69,55 @@ class GameResultTest {
         compose.runOnIdle { vm.undo() }
         compose.onNodeWithText("Black wins · Checkmate").assertDoesNotExist()
         assertEquals(before, compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
+    }
+
+    @Test fun newResultRevealsLeftToRightAndDisabledAnimationShowsItImmediately() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val resolver = instrumentation.targetContext.contentResolver
+        val original = Settings.Global.getString(resolver, Settings.Global.ANIMATOR_DURATION_SCALE)
+        instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.WRITE_SECURE_SETTINGS")
+        try {
+            for (enabled in listOf(true, false)) {
+                Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, if (enabled) 1f else 0f)
+                compose.waitUntil(10000) { ValueAnimator.areAnimatorsEnabled() == enabled }
+                val vm = render(SavedState(computer = false, moves = mate.dropLast(1)))
+                val before = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
+                compose.activityRule.scenario.onActivity { vm.tap(Square.D8); vm.tap(Square.H4) }
+                val amounts = mutableListOf<Int>()
+                repeat(if (enabled) 11 else 1) { frame ->
+                    SystemClock.sleep(if (enabled) 60 else 100)
+                    compose.mainClock.advanceTimeByFrame()
+                    val bounds = compose.onNodeWithTag("game-status").fetchSemanticsNode().boundsInWindow
+                    val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+                    val y = bounds.top.toInt() + 2
+                    var gold = 0
+                    var rightmost = -1
+                    for (x in bounds.left.toInt() + 5 until bounds.right.toInt() - 5) {
+                        if (image.getPixel(x, y) == 0xfff2c14e.toInt()) {
+                            gold++
+                            rightmost = x - bounds.left.toInt()
+                        }
+                    }
+                    amounts += gold
+                    if (enabled) {
+                        saveValidationArtifact("result-sweep-$frame.png", "image/png") {
+                            image.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                        if (gold > 0) assertTrue("Gold must extend from the left",
+                            rightmost <= gold + 12)
+                    } else assertTrue("Reduced motion must show the complete bar", gold > bounds.width * .9f)
+                    image.recycle()
+                }
+                if (enabled) {
+                    val maximum = amounts.max()
+                    assertTrue("Must render intermediate sweep frames: $amounts", amounts.any { it in 1 until maximum - 20 })
+                    assertTrue("Sweep must progress left to right: $amounts", amounts.zipWithNext().all { (a, b) -> b >= a })
+                }
+                assertEquals(before, compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
+            }
+        } finally {
+            Settings.Global.putString(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, original)
+            instrumentation.uiAutomation.dropShellPermissionIdentity()
+        }
     }
 }
