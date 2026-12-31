@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
@@ -133,15 +132,20 @@ private fun CenteredBoardLayout(
         val bottomMinimum = player.height + legend.height + actions.height + 2 * padding + 2 * legendGap
         val side = minOf(width, (height - 2 * maxOf(topMinimum, bottomMinimum)).coerceAtLeast(0))
         val square = measurables[3].measure(Constraints.fixed(side, side))
-        val region = (height - side) / 2
-        val opponentY = region - padding - opponent.height
-        val playerY = region + side + padding
+        val latestBoardY = height - bottomMinimum - side
+        val upperBase = top.height + turn.height + opponent.height + 2 * padding
+        val upperGap = ((latestBoardY - upperBase) / 2).coerceIn(0, 8.dp.roundToPx())
+        val earliestBoardY = upperBase + 2 * upperGap
+        val boardY = (earliestBoardY + latestBoardY) / 2
+        val turnY = padding + top.height + upperGap
+        val opponentY = turnY + turn.height + upperGap
+        val playerY = boardY + side + padding
         val actionsY = height - padding - actions.height
         layout(width, height) {
             top.placeRelative(0, padding)
-            turn.placeRelative(0, (padding + top.height + opponentY - turn.height) / 2)
+            turn.placeRelative(0, turnY)
             opponent.placeRelative(0, opponentY)
-            square.placeRelative((width - side) / 2, region)
+            square.placeRelative((width - side) / 2, boardY)
             player.placeRelative(0, playerY)
             legend.placeRelative(0, (playerY + player.height + actionsY - legend.height) / 2)
             actions.placeRelative(0, actionsY)
@@ -214,13 +218,14 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                             }
                         } else {
                             val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
+                            val captureSpace = (maxHeight * .03f).coerceIn(8.dp, 32.dp)
                             CenteredBoardLayout(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
                                     .testTag("portrait-content"),
                                 header = { GameHeader({ dialog = it }, Modifier.fillMaxWidth()) },
                                 status = { GameStatus(vm) },
-                                opponent = { PlayerLabel(top, vm) },
-                                player = { PlayerLabel(top.flip(), vm) },
+                                opponent = { PlayerLabel(top, vm, captureSpace, aboveBoard = true) },
+                                player = { PlayerLabel(top.flip(), vm, captureSpace, aboveBoard = false) },
                                 legend = { BoardLegend(palette) },
                                 actions = { MainActions(vm, { dialog = it }, spacious = false) },
                                 board = { BoardArea(vm, palette, Modifier.fillMaxWidth(), compact = true) }
@@ -668,34 +673,47 @@ private fun BoardLegend(palette: BoardPalette) {
     }
 }
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun PlayerLabel(side: Side, vm: ChessViewModel) {
+private fun PlayerLabel(side: Side, vm: ChessViewModel, captureSpace: Dp? = null, aboveBoard: Boolean = false) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
     val name = if (computer) "Computer" else if (vm.state.computer) "You" else "${side.label()} player"
     val captured = remember(vm.state.moves, side) { vm.board.capturedBy(side) }
-    val compact = LocalConfiguration.current.screenHeightDp <= 640
     val captureDescription = "${side.label()} captured: ${captured.joinToString { it.description() }}"
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val label: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(name, style = MaterialTheme.typography.labelMedium)
-            if (compact && captured.isNotEmpty()) {
-                Row(Modifier.weight(1f).padding(horizontal = 8.dp)
-                    .horizontalScroll(rememberScrollState()).testTag("captured-${side.name.lowercase()}")
-                    .clearAndSetSemantics { contentDescription = captureDescription },
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    captured.forEach { piece -> PieceDrawing(piece, Modifier.size(18.dp, 20.dp)) }
-                }
-            } else Spacer(Modifier.weight(1f))
-            Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
-        }
-        if (!compact && captured.isNotEmpty()) {
-            FlowRow(Modifier.fillMaxWidth().testTag("captured-${side.name.lowercase()}")
+        Text(name, style = MaterialTheme.typography.labelMedium)
+        if (captureSpace == null && captured.isNotEmpty()) {
+            Row(Modifier.weight(1f).padding(horizontal = 8.dp)
+                .horizontalScroll(rememberScrollState()).testTag("captured-${side.name.lowercase()}")
                 .clearAndSetSemantics { contentDescription = captureDescription },
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 captured.forEach { piece ->
-                    PieceDrawing(piece, Modifier.size(18.dp, 20.dp))
+                    PieceDrawing(piece, Modifier.size(16.dp))
                 }
+            }
+        } else Spacer(Modifier.weight(1f))
+        Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
+        }
+    }
+    if (captureSpace == null || captured.isEmpty()) {
+        label()
+    } else {
+        val iconSize = minOf(18.dp, captureSpace - 4.dp)
+        Layout(modifier = Modifier.fillMaxWidth(), content = {
+            label()
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .testTag("captured-${side.name.lowercase()}")
+                .clearAndSetSemantics { contentDescription = captureDescription },
+                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                captured.forEach { PieceDrawing(it, Modifier.size(iconSize)) }
+            }
+        }) { measurables, constraints ->
+            val text = measurables[0].measure(constraints)
+            val pieces = measurables[1].measure(constraints.copy(minHeight = 0))
+            // Captures occupy the existing board-label gap, not the measured label height.
+            layout(text.width, text.height) {
+                text.placeRelative(0, 0)
+                pieces.placeRelative(0, if (aboveBoard) text.height + 2.dp.roundToPx()
+                    else -pieces.height - 2.dp.roundToPx())
             }
         }
     }

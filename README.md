@@ -59,11 +59,11 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   Compact player labels and legend line heights leave the board nearly the full
   available width on standard phones while keeping every action visible. Both
   button rows share the board's side edges and use compact rectangular controls.
-  In portrait the square board itself is centered in the usable screen, excluding
-  system bars. Padding A is 3% of usable screen height, bounded to 8–32dp:
-  header below the upper safe edge, opponent and
-  player labels next to the board, and actions above the lower safe edge.
-  Turn status is centered between the header and opponent label. The larger
+  Padding A is 3% of usable screen height, bounded to 8–32dp:
+  header below the upper safe edge, player label below the board, and actions
+  above the lower safe edge. The header, turn status, and opponent label form
+  a compact stack with up to 8dp gaps. The board may move vertically within
+  the remaining space, but captures never reduce its dimensions. The larger
   11sp legend is centered between the player label and actions. The board uses
   the largest centered square that leaves room for those measured elements.
   The legend reserves at least half of padding A (bounded to 8–12dp) above and
@@ -72,9 +72,9 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   12dp gaps between status, buttons, and legend.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Each player's label shows the opposing pieces they have captured, in capture
-  order, matching the website. Icons occupy a wrapping row below the label only
-  when captures exist. On screens at most 640dp tall, they share the label row
-  in a horizontally scrollable strip to preserve room for the board and controls.
+  order, matching the website. In portrait, horizontally scrollable icons occupy
+  the existing gaps between the labels and board without adding measured height
+  or shrinking the board. In landscape they share the label row.
   Portrait and landscape both show the player labels.
   Lists derive from replayed move history, including en passant and captured
   promoted pieces, so undo, mistake rewinds, restored saves, and board flips
@@ -121,7 +121,6 @@ Insufficient-material detection matches the web version: bare kings, a single
 minor piece against a bare king, or bishops only on the same square color.
 Knight-versus-knight and bishop-versus-knight endings remain playable.
 
-The Android interface does not currently show the website's captured-piece row.
 It also reuses a native engine rather than recreating web workers, so cancelling
 an analysis can leave its bounded native calculation finishing before the next
 search starts. These are known platform differences, not claims of complete UI

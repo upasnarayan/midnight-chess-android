@@ -204,17 +204,17 @@ class OfflineAppTest {
                 (12 * pixelDensity).roundToInt()) / pixelDensity).dp
             val boardCenter = (board.top + board.bottom) / 2
             val screenCenter = (screen.top + screen.bottom) / 2
-            assertTrue("Center the actual chessboard, not the combined group: board=$boardCenter screen=$screenCenter",
-                kotlin.math.abs((boardCenter - screenCenter).value) <= 1f)
             for ((label, actual) in listOf(
-                "header" to (header.top - content.top), "opponent" to (board.top - opponent.bottom),
+                "header" to (header.top - content.top),
                 "player" to (player.top - board.bottom), "actions" to (content.bottom - actionGroup.bottom)
             )) assertTrue("$label must use screen-relative padding A: actual=$actual expected=$padding",
                 kotlin.math.abs((actual - padding).value) <= 1f)
             val turnCenter = (turn.top + turn.bottom) / 2
             val legendCenter = (legend.top + legend.bottom) / 2
-            assertTrue("Turn status must sit midway between header and opponent",
-                kotlin.math.abs((turnCenter - (header.bottom + opponent.top) / 2).value) <= 1f)
+            assertTrue("Upper labels must form a compact stack",
+                turn.top - header.bottom <= 9.dp && opponent.top - turn.bottom <= 9.dp)
+            assertTrue("Opponent must leave space for captures before the board",
+                board.top - opponent.bottom >= padding - 1.dp)
             assertTrue("Legend must sit midway between player label and actions",
                 kotlin.math.abs((legendCenter - (player.bottom + actionGroup.top) / 2).value) <= 1f)
             assertTrue("Upper elements must not overlap", header.bottom <= turn.top && turn.bottom <= opponent.top)
@@ -286,12 +286,15 @@ class OfflineAppTest {
         lateinit var vm: ChessViewModel
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
         compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
+        val originalBoard = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
         compose.runOnIdle {
-            vm.newGame(false, true, EngineSettings())
             for ((from, to) in listOf(Square.E2 to Square.E4, Square.D7 to Square.D5,
                 Square.E4 to Square.D5, Square.D8 to Square.D5)) {
                 vm.tap(from); vm.tap(to)
             }
+            assertEquals("Captures must not change board size or position", originalBoard,
+                compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
         }
         fun assertCapturedRows() {
             compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
@@ -299,6 +302,15 @@ class OfflineAppTest {
             assertMainControlsFit()
         }
         assertCapturedRows()
+        val board = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
+        val opponent = compose.onNodeWithTag("opponent-label").getUnclippedBoundsInRoot()
+        val player = compose.onNodeWithTag("player-label").getUnclippedBoundsInRoot()
+        val upperCaptures = compose.onNodeWithTag("captured-black").getUnclippedBoundsInRoot()
+        val lowerCaptures = compose.onNodeWithTag("captured-white").getUnclippedBoundsInRoot()
+        assertTrue("Upper captures must fit inside the existing gap",
+            upperCaptures.top >= opponent.bottom && upperCaptures.bottom <= board.top)
+        assertTrue("Lower captures must fit inside the existing gap",
+            lowerCaptures.top >= board.bottom && lowerCaptures.bottom <= player.top)
         fun capturePlayerRows(filename: String) {
             compose.mainClock.advanceTimeBy(600)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -310,6 +322,20 @@ class OfflineAppTest {
             bitmap.recycle()
         }
         capturePlayerRows("captured-pieces-portrait.png")
+        val previewDensity = compose.activity.resources.displayMetrics.density
+        try {
+            for ((width, height) in listOf(360 to 800, 411 to 891)) {
+                shell("wm size ${(width * previewDensity).toInt()}x${(height * previewDensity).toInt()}")
+                compose.waitUntil(10000) {
+                    val config = compose.activity.resources.configuration
+                    kotlin.math.abs(config.screenWidthDp - width) <= 2 &&
+                        kotlin.math.abs(config.screenHeightDp - height) <= 2
+                }
+                assertCapturedRows()
+                capturePlayerRows("captured-pieces-${width}x$height.png")
+            }
+        } finally { shell("wm size reset") }
+        compose.waitForIdle()
         val whiteBefore = compose.onNodeWithTag("captured-white").getUnclippedBoundsInRoot()
         val blackBefore = compose.onNodeWithTag("captured-black").getUnclippedBoundsInRoot()
         assertTrue(blackBefore.bottom < whiteBefore.top)
