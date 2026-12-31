@@ -43,10 +43,11 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   Compact player labels and legend line heights leave the board nearly the full
   available width on standard phones while keeping every action visible. Both
   button rows share the board's side edges and use compact rectangular controls.
-  The header controls, board, and bottom controls form one vertically centered
-  portrait group. Extra height is balanced above and below that group rather than
-  accumulating beneath the action buttons. Header and controls stay centered
-  with the board; bottom action rows retain its side edges.
+  In portrait the square board itself is centered in the usable screen, excluding
+  system bars. Header/status/opponent details are centered in the region above it;
+  player details, legend and actions are centered in the region below it. The
+  board uses the largest square that leaves room for both control regions, rather
+  than centering the combined group or pinning controls to screen edges.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Suggestion and selection borders stay inset inside their squares, including
   when the board is flipped. Theme presets and the footer stay visible, with

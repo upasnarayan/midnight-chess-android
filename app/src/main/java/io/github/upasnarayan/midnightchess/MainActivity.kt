@@ -55,8 +55,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.graphicsLayer
 import android.view.animation.PathInterpolator
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -82,6 +84,35 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent { MidnightApp() }
+    }
+}
+
+@Composable
+private fun CenteredBoardLayout(
+    modifier: Modifier,
+    above: @Composable ColumnScope.() -> Unit,
+    below: @Composable ColumnScope.() -> Unit,
+    board: @Composable () -> Unit
+) {
+    Layout(modifier = modifier, content = {
+        Column(Modifier.testTag("above-board"), verticalArrangement = Arrangement.spacedBy(4.dp), content = above)
+        Box(Modifier.testTag("centered-board")) { board() }
+        Column(Modifier.testTag("below-board"), verticalArrangement = Arrangement.spacedBy(4.dp), content = below)
+    }) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val controls = Constraints(minWidth = width, maxWidth = width, maxHeight = height)
+        val top = measurables[0].measure(controls)
+        val bottom = measurables[2].measure(controls)
+        val gap = 8.dp.roundToPx()
+        val side = minOf(width, (height - 2 * (maxOf(top.height, bottom.height) + gap)).coerceAtLeast(0))
+        val square = measurables[1].measure(Constraints.fixed(side, side))
+        val region = (height - side) / 2
+        layout(width, height) {
+            top.placeRelative(0, (region - top.height) / 2)
+            square.placeRelative((width - side) / 2, region)
+            bottom.placeRelative(0, region + side + (height - region - side - bottom.height) / 2)
+        }
     }
 }
 
@@ -148,22 +179,22 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                                 }
                             }
                         } else {
-                            val compact = maxHeight - 48.dp < 560.dp * LocalDensity.current.fontScale
-                            val availableWidth = maxWidth
-                            var boardWidth by remember { mutableStateOf<Dp?>(null) }
-                            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)
-                                .testTag("portrait-content"),
-                                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-                                horizontalAlignment = Alignment.CenterHorizontally) {
-                                Column(Modifier.fillMaxWidth()) {
+                            val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
+                            CenteredBoardLayout(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .testTag("portrait-content"),
+                                above = {
                                     GameHeader({ dialog = it }, Modifier.fillMaxWidth())
                                     GameStatus(vm)
-                                }
-                                FittedBoard(vm, palette, Modifier.weight(1f, fill = false).fillMaxWidth(), compact,
-                                    onBoardWidth = { boardWidth = it })
-                                if (compact) Box(Modifier.width(boardWidth ?: availableWidth)) { BoardLegend(palette) }
-                                MainActions(vm, { dialog = it }, modifier = Modifier.width(boardWidth ?: availableWidth))
-                            }
+                                    PlayerLabel(top, vm)
+                                },
+                                below = {
+                                    PlayerLabel(top.flip(), vm)
+                                    BoardLegend(palette)
+                                    MainActions(vm, { dialog = it }, spacious = false)
+                                },
+                                board = { BoardArea(vm, palette, Modifier.fillMaxWidth(), compact = true) }
+                            )
                         }
                     }
                 }

@@ -154,32 +154,37 @@ class OfflineAppTest {
         val height = board.bottom - board.top
         assertTrue("Board must stay square", kotlin.math.abs(width.value - height.value) <= .75f)
         val config = compose.activity.resources.configuration
-        if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT &&
-            config.screenWidthDp >= 400 && config.screenHeightDp >= 720 && config.fontScale <= 1f) {
-            assertTrue("The board must use essentially all available phone width: board=${board.right - board.left} screen=${screen.right - screen.left}",
-                (board.right - board.left).value >= (screen.right - screen.left).value - 28f)
-        }
         if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
             val content = compose.onNodeWithTag("portrait-content").getUnclippedBoundsInRoot()
             val header = compose.onNodeWithTag("game-header").getUnclippedBoundsInRoot()
             val actionGroup = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
-            val topSpace = header.top - content.top
-            val bottomSpace = content.bottom - actionGroup.bottom
-            assertTrue("Spare portrait height must be balanced instead of left beneath the buttons: top=$topSpace bottom=$bottomSpace",
-                kotlin.math.abs((topSpace - bottomSpace).value) <= 1f)
-            val boardArea = compose.onNodeWithTag("board-area").getUnclippedBoundsInRoot()
-            val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
-            val actions = compose.onNodeWithText("New game").getUnclippedBoundsInRoot()
-            assertTrue("Portrait actions must follow the board without a stretched blank gap",
-                actions.top - maxOf(boardArea.bottom, legend.bottom) < 28.dp)
-            val right = compose.onNodeWithText("History").getUnclippedBoundsInRoot()
-            val undo = compose.onNodeWithText("Undo move").getUnclippedBoundsInRoot()
-            assertTrue("The board and both button rows must share the same side edges",
-                kotlin.math.abs((actions.left - board.left).value) <= 1f &&
-                    kotlin.math.abs((right.right - board.right).value) <= 1f &&
-                    kotlin.math.abs((undo.left - board.left).value) <= 1f)
+            val top = compose.onNodeWithTag("above-board").getUnclippedBoundsInRoot()
+            val bottom = compose.onNodeWithTag("below-board").getUnclippedBoundsInRoot()
+            val boardCenter = (board.top + board.bottom) / 2
+            val screenCenter = (screen.top + screen.bottom) / 2
+            assertTrue("Center the actual chessboard, not the combined group: board=$boardCenter screen=$screenCenter",
+                kotlin.math.abs((boardCenter - screenCenter).value) <= 1f)
+            assertTrue("Upper content must stay entirely above the centered board", top.bottom <= board.top)
+            assertTrue("Lower content must stay entirely below the centered board", bottom.top >= board.bottom)
+            val topCenter = (top.top + top.bottom) / 2
+            val bottomCenter = (bottom.top + bottom.bottom) / 2
+            assertTrue("Upper content must be centered in the available region",
+                kotlin.math.abs((topCenter - (content.top + board.top) / 2).value) <= 1f)
+            assertTrue("Lower content must be centered in the available region",
+                kotlin.math.abs((bottomCenter - (board.bottom + content.bottom) / 2).value) <= 1f)
+            val controlHeight = maxOf(top.bottom - top.top, bottom.bottom - bottom.top)
+            val expectedSide = minOf(content.right - content.left,
+                (content.bottom - content.top - (controlHeight + 8.dp) * 2).coerceAtLeast(0.dp))
+            assertTrue("Board must use the largest square compatible with centered control regions",
+                kotlin.math.abs((width - expectedSide).value) <= 1.5f)
+            assertTrue("Actions must remain inside the lower region", actionGroup.top >= bottom.top &&
+                actionGroup.bottom <= bottom.bottom)
             assertTrue("Header controls must stay centered with the board",
                 kotlin.math.abs(((header.left + header.right) / 2 - (board.left + board.right) / 2).value) <= 1f)
+            android.util.Log.i("MidnightChessTest",
+                "Board-first layout ${config.screenWidthDp}x${config.screenHeightDp}dp font${config.fontScale}: " +
+                    "boardCenter=${boardCenter.value} screenCenter=${screenCenter.value}; " +
+                    "upperCenter=${topCenter.value} lowerCenter=${bottomCenter.value}")
         }
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
@@ -190,12 +195,12 @@ class OfflineAppTest {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
     }
 
-    @Test fun portraitWhitespaceIsBalancedOnTallAndSmallPhonesWithoutShrinkingTheBoard() {
+    @Test fun boardItselfIsCenteredWithControlsInMeasuredRegionsOnTallAndSmallPhones() {
         compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
         val density = compose.activity.resources.displayMetrics.density
         val originalFontScale = compose.activity.resources.configuration.fontScale
         try {
-            for ((width, height) in listOf(411 to 891, 360 to 800, 320 to 568)) {
+            for ((width, height) in listOf(360 to 740, 411 to 845, 411 to 891, 360 to 800, 320 to 568)) {
                 shell("wm size ${(width * density).toInt()}x${(height * density).toInt()}")
                 compose.waitUntil(10000) {
                     val config = compose.activity.resources.configuration
@@ -204,6 +209,10 @@ class OfflineAppTest {
                 }
                 compose.waitForIdle()
                 assertMainControlsFit()
+                val bitmap = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+                saveValidationArtifact("board-first-${width}x$height.png", "image/png") {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
             }
         } finally {
             shell("settings put system font_scale $originalFontScale")
