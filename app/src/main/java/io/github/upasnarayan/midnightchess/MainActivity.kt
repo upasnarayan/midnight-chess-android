@@ -719,13 +719,14 @@ private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacio
     modifier: Modifier = Modifier, onAction: () -> Unit = {}, gap: Dp = 6.dp) {
         Column(modifier.fillMaxWidth().testTag("main-actions").padding(top = if (spacious) 8.dp else 0.dp,
             bottom = if (spacious) 12.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(gap)) {
                 DialogAction("Undo", { onAction(); vm.undo() }, enabled = vm.state.moves.isNotEmpty() &&
                     !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1),
-                    modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
+                    modifier = Modifier.weight(1f), outlined = true, compact = true)
                 DialogAction("Suggest", { onAction(); vm.suggest() }, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
-                    modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
-                DialogAction("New", { showDialog("new") }, modifier = Modifier.weight(1f).fillMaxHeight()
+                    modifier = Modifier.weight(1f), outlined = true, compact = true)
+                DialogAction("New", { showDialog("new") }, modifier = Modifier.weight(1f)
                     .semantics { contentDescription = "New game" }, compact = true)
             }
             SecondaryActions(vm, showDialog, onAction, gap = gap)
@@ -735,13 +736,14 @@ private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacio
 @Composable
 private fun SecondaryActions(vm: ChessViewModel, showDialog: (String) -> Unit, onAction: () -> Unit = {},
     columnWidths: List<Dp> = emptyList(), overflowSpace: Boolean = false, gap: Dp = 6.dp) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap)) {
         fun column(index: Int) = if (columnWidths.isEmpty()) Modifier.weight(1f) else Modifier.width(columnWidths[index])
-        DialogAction("Flip", { onAction(); vm.flip() }, modifier = column(0).fillMaxHeight()
+        DialogAction("Flip", { onAction(); vm.flip() }, modifier = column(0)
             .semantics { contentDescription = "Flip board" }, outlined = true, compact = true)
-        DialogAction("History", { showDialog("history") }, modifier = column(1).fillMaxHeight(),
+        DialogAction("History", { showDialog("history") }, modifier = column(1),
             outlined = true, compact = true)
-        DialogAction("Training", { showDialog("training") }, modifier = column(2).fillMaxHeight(),
+        DialogAction("Training", { showDialog("training") }, modifier = column(2),
             outlined = true, compact = true)
         if (overflowSpace) Spacer(Modifier.width(48.dp))
     }
