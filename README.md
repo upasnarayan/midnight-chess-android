@@ -73,7 +73,9 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Each player's label shows the opposing pieces they have captured, in capture
   order, matching the website. Icons occupy a wrapping row below the label only
-  when captures exist. Portrait and landscape both show the player labels.
+  when captures exist. On screens at most 640dp tall, they share the label row
+  in a horizontally scrollable strip to preserve room for the board and controls.
+  Portrait and landscape both show the player labels.
   Lists derive from replayed move history, including en passant and captured
   promoted pieces, so undo, mistake rewinds, restored saves, and board flips
   remain consistent without additional saved state.

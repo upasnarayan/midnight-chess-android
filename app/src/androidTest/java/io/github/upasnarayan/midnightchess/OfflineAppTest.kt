@@ -333,7 +333,7 @@ class OfflineAppTest {
                 config.screenWidthDp <= 330 && config.fontScale >= 1.29f
             }
             assertCapturedRows()
-            capturePlayerRows("captured-pieces-small-landscape.png")
+            capturePlayerRows("captured-pieces-small-portrait.png")
             compose.activityRule.scenario.onActivity {
                 it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             }
@@ -341,6 +341,7 @@ class OfflineAppTest {
                 compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
             }
             assertCapturedRows()
+            capturePlayerRows("captured-pieces-small-landscape.png")
         } finally {
             compose.activityRule.scenario.onActivity {
                 it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

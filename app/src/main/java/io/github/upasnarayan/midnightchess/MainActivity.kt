@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
@@ -672,16 +673,25 @@ private fun PlayerLabel(side: Side, vm: ChessViewModel) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
     val name = if (computer) "Computer" else if (vm.state.computer) "You" else "${side.label()} player"
     val captured = remember(vm.state.moves, side) { vm.board.capturedBy(side) }
+    val compact = LocalConfiguration.current.screenHeightDp <= 640
+    val captureDescription = "${side.label()} captured: ${captured.joinToString { it.description() }}"
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            Text(name, style = MaterialTheme.typography.labelMedium)
+            if (compact && captured.isNotEmpty()) {
+                Row(Modifier.weight(1f).padding(horizontal = 8.dp)
+                    .horizontalScroll(rememberScrollState()).testTag("captured-${side.name.lowercase()}")
+                    .clearAndSetSemantics { contentDescription = captureDescription },
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    captured.forEach { piece -> PieceDrawing(piece, Modifier.size(18.dp, 20.dp)) }
+                }
+            } else Spacer(Modifier.weight(1f))
             Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
         }
-        if (captured.isNotEmpty()) {
+        if (!compact && captured.isNotEmpty()) {
             FlowRow(Modifier.fillMaxWidth().testTag("captured-${side.name.lowercase()}")
-                .clearAndSetSemantics {
-                    contentDescription = "${side.label()} captured: ${captured.joinToString { it.description() }}"
-                }, horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .clearAndSetSemantics { contentDescription = captureDescription },
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 captured.forEach { piece ->
                     PieceDrawing(piece, Modifier.size(18.dp, 20.dp))
