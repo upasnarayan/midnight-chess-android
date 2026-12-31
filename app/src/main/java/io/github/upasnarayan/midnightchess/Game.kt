@@ -66,6 +66,12 @@ fun Board.capturedBy(side: Side): List<Piece> = backup
     .filter { it.sideToMove == side && it.capturedPiece != Piece.NONE }
     .map { it.capturedPiece }
 
+fun Board.resultLabel(computer: Boolean, humanWhite: Boolean): String =
+    if (isMated && computer) {
+        val humanWon = (sideToMove == Side.BLACK) == humanWhite
+        "${if (humanWon) "You won" else "You lost"} · Checkmate"
+    } else status()
+
 val Board.hasInsufficientMaterial: Boolean get() {
     val material = (0..63).map { Square.squareAt(it) to getPiece(Square.squareAt(it)) }
         .filter { (_, piece) -> piece != Piece.NONE && piece.pieceType != PieceType.KING }

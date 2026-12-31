@@ -65,6 +65,11 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   On exceptionally short windows or large fonts, content scrolls rather than
   shrinking the portrait board or user text.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
+- Finished games color the existing status bar: gold for a human win or either
+  local player's win, slate blue for a human loss, and light gray for a draw.
+  Full outcome text remains available to screen readers; color is not the only
+  indication. These colors stay consistent across themes, and the final board
+  is never tinted or dimmed. Undo clears the result treatment.
 - Each player's label shows the opposing pieces they have captured, in capture
   order, matching the website. Icons use a contrasting chip background and
   a fixed-height strip so new captures never resize the board. Short portrait

@@ -19,7 +19,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import com.github.bhlangonijr.chesslib.Square
 import java.io.File
-import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class OfflineAppTest {
@@ -309,7 +308,7 @@ class OfflineAppTest {
         capturePlayerRows("captured-pieces-portrait.png")
         val previewDensity = compose.activity.resources.displayMetrics.density
         try {
-            for ((width, height) in listOf(360 to 800, 411 to 891, 600 to 960, 960 to 600,
+            for ((width, height) in listOf(360 to 640, 360 to 800, 411 to 891, 600 to 960, 960 to 600,
                 800 to 1280, 1280 to 800)) {
                 shell("wm size ${(width * previewDensity).toInt()}x${(height * previewDensity).toInt()}")
                 compose.waitUntil(10000) {
@@ -482,6 +481,9 @@ class OfflineAppTest {
                     val bounds = compose.onNodeWithTag(coordinate, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
                     assertTrue("Coordinate $coordinate must stay inside the original board",
                         squareBounds.any { it.contains(bounds.topLeft) && it.contains(bounds.bottomRight - Offset(.1f, .1f)) })
+                    assertTrue("Coordinates must not cover more than 30% of a square",
+                        bounds.width <= squareBounds.first().width * .3f + 1 &&
+                            bounds.height <= squareBounds.first().height * .3f + 1)
                 }
                 val frame = board.getUnclippedBoundsInRoot()
                 val squareWidths = ('a'..'h').map {
@@ -818,7 +820,7 @@ class OfflineAppTest {
     }
 
     @Test fun longDialogsUseAdditionalHeightOnTallPhonesWithoutHidingTheirCloseButton() {
-        compose.waitUntil(10000) { compose.onAllNodesWithText("About").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val density = compose.activity.resources.displayMetrics.density
         try {
             shell("wm size ${(411 * density).toInt()}x${(891 * density).toInt()}")

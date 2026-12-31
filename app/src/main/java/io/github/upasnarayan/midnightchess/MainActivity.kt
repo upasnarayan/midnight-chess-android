@@ -383,10 +383,22 @@ private fun SelectionText(text: String) {
 @Composable
 private fun GameStatus(vm: ChessViewModel) {
     val board = remember(vm.state.moves) { vm.board }
-    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).testTag("game-status"), verticalAlignment = Alignment.CenterVertically) {
-            Text(vm.busy ?: board.status(), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.titleSmall, maxLines = 2)
-            vm.hint?.takeIf { vm.busy == null }?.let { hint ->
+    val finished = board.finished && vm.busy == null
+    val background = when {
+        !finished -> Color.Transparent
+        !board.isMated -> Color(0xffd0d3d8)
+        !vm.state.computer || (board.sideToMove == Side.BLACK) == vm.state.humanWhite -> Color(0xfff2c14e)
+        else -> Color(0xff9db4d0)
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).testTag("game-status")
+        .background(background, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp)
+        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically) {
+            Text(vm.busy ?: board.resultLabel(vm.state.computer, vm.state.humanWhite), Modifier.weight(1f),
+                color = if (finished) Color(0xff141817) else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall, maxLines = if (finished) 1 else 2,
+                overflow = TextOverflow.Ellipsis)
+            vm.hint?.takeIf { vm.busy == null && !finished }?.let { hint ->
                 val san = remember(vm.state.moves, hint) { sanHistory(vm.state.moves + hint).last() }
                 Text("Suggested: $san",
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -397,14 +409,21 @@ private fun GameStatus(vm: ChessViewModel) {
 
 @Composable
 private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val canUndo = vm.state.moves.isNotEmpty() &&
+        !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1)
+    val canSuggest = vm.busy == null && !vm.computerTurn && !vm.board.finished
+    val outlinedColors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary,
+        disabledContentColor = colors.onSurface.copy(alpha = .55f))
     Row(Modifier.fillMaxWidth().testTag("main-actions"),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedButton(vm::undo, Modifier.weight(1f).heightIn(min = 48.dp),
-            enabled = vm.state.moves.isNotEmpty() &&
-                !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1),
+            enabled = canUndo, colors = outlinedColors,
+            border = BorderStroke(1.dp, if (canUndo) colors.primary else colors.onSurface.copy(alpha = .4f)),
             contentPadding = PaddingValues(4.dp)) { Text("Undo") }
         OutlinedButton(vm::suggest, Modifier.weight(1f).heightIn(min = 48.dp),
-            enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
+            enabled = canSuggest, colors = outlinedColors,
+            border = BorderStroke(1.dp, if (canSuggest) colors.primary else colors.onSurface.copy(alpha = .4f)),
             contentPadding = PaddingValues(4.dp)) { Text("Suggest") }
         Button({ showDialog("options") }, Modifier.weight(1f).heightIn(min = 48.dp),
             contentPadding = PaddingValues(4.dp)) { Text("Options") }
@@ -910,11 +929,10 @@ private fun ThemeDialog(vm: ChessViewModel, onClose: () -> Unit) {
     val parsed = android.graphics.Color.parseColor(vm.state.theme)
     var customExpanded by rememberSaveable { mutableStateOf(false) }
     AppDialog("Color theme", onClose, footer = {
-        Text("Colors adjust for contrast. Dashed: selected; solid: suggested.",
+        Text("Saved on this device · Colors adjust for contrast",
             Modifier.testTag("theme-footer"), style = MaterialTheme.typography.bodySmall)
     }) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Saved on this device.", style = MaterialTheme.typography.bodySmall)
             presets.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (name, hex) ->

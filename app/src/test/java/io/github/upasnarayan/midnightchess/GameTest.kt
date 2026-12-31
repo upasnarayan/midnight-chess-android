@@ -11,6 +11,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GameTest {
+    @Test fun resultLabelsDistinguishTheHumanPerspectiveFromLocalPlay() {
+        val mate = replay(listOf("f2f3", "e7e5", "g2g4", "d8h4"))
+        assertEquals("You lost · Checkmate", mate.resultLabel(true, true))
+        assertEquals("You won · Checkmate", mate.resultLabel(true, false))
+        assertEquals("Black wins · Checkmate", mate.resultLabel(false, true))
+        val draw = replay(listOf("g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"))
+        assertEquals(draw.status(), draw.resultLabel(true, true))
+    }
+
     @Test fun capturedListsFollowTheCapturingSideAndRewoundHistory() {
         val moves = listOf("e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "d5e5", "f1e2", "e5e2")
         val board = replay(moves)
