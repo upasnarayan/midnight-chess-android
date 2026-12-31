@@ -41,16 +41,18 @@ class UITourTest {
     private val started = InstrumentationRegistry.getArguments().getString("tourRecordingStartMs")?.toLong()
         ?: SystemClock.elapsedRealtime()
     private var seedId = 0
+    private var activeEvent: JSONObject? = null
     private lateinit var vm: ChessViewModel
     private val output by lazy {
         File(checkNotNull(instrumentation.targetContext.getExternalFilesDir(null)), "visual-review")
             .apply { check(isDirectory || mkdirs()) }
     }
 
-    private fun seed(moves: List<String> = emptyList(), computer: Boolean = false, white: Boolean = true) {
+    private fun seed(moves: List<String> = emptyList(), computer: Boolean = false, white: Boolean = true,
+        engineTime: Int = 100) {
         if (::vm.isInitialized) compose.runOnIdle { vm.cancel() }
         val saved = SavedState(computer = computer, humanWhite = white, moves = moves,
-            engine = EngineSettings(20, false, 1320, 100), hints = HintSettings(100, 4))
+            engine = EngineSettings(20, false, 1320, engineTime), hints = HintSettings(100, 4))
         compose.activityRule.scenario.onActivity { activity ->
             vm = ChessViewModel(activity.application) { saved }
             val id = ++seedId
@@ -60,23 +62,48 @@ class UITourTest {
         compose.onNodeWithTag("chessboard").assertIsDisplayed()
         assertNull(vm.error)
         hold()
+        assertStatusReadable()
     }
 
-    private fun hold() {
-        repeat(45) {
+    private fun hold(frames: Int = 45) {
+        repeat(frames) {
             SystemClock.sleep(16)
             compose.mainClock.advanceTimeByFrame()
         }
         instrumentation.waitForIdleSync()
     }
 
+    private fun assertStatusReadable() {
+        val config = compose.activity.resources.configuration
+        if (config.screenWidthDp <= config.screenHeightDp) return
+        val node = compose.onNodeWithTag("game-status")
+        val full = node.getUnclippedBoundsInRoot()
+        val density = compose.activity.resources.displayMetrics.density
+        assertEquals("Turn/result text must be fully visible",
+            (full.bottom - full.top).value * density, node.fetchSemanticsNode().boundsInRoot.height, density)
+    }
+
+    private fun checkpoint(id: String, description: String) {
+        hold(20)
+        val event = checkNotNull(activeEvent)
+        val filename = "$chapter-${event.getString("id")}-$id.png"
+        val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+        File(output, filename).outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        bitmap.recycle()
+        val checkpoints = event.optJSONArray("checkpoints") ?: JSONArray().also { event.put("checkpoints", it) }
+        checkpoints.put(JSONObject().put("id", id).put("description", description).put("still", filename)
+            .put("timeMs", SystemClock.elapsedRealtime() - started))
+    }
+
     private fun stage(id: String, description: String, action: () -> Unit) {
         val event = (0 until events.length()).map { events.getJSONObject(it) }.single { it.getString("id") == id }
         event.put("description", description)
             .put("startMs", SystemClock.elapsedRealtime() - started).put("status", "failed")
+        activeEvent = event
         try {
             action()
             hold()
+            assertStatusReadable()
             assertNull(vm.error)
             val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
             val filename = "$chapter-$id.png"
@@ -84,6 +111,7 @@ class UITourTest {
             bitmap.recycle()
             event.put("status", "passed").put("still", filename)
         } finally {
+            activeEvent = null
             event.put("endMs", SystemClock.elapsedRealtime() - started)
             val config = compose.activity.resources.configuration
             File(output, "$chapter.json").writeText(JSONObject()
@@ -205,6 +233,7 @@ class UITourTest {
                 hold()
                 for (text in listOf("Undo", "Suggest", "New", "Flip", "History", "Training"))
                     compose.onNode(hasText(text) and hasAnyAncestor(isPopup())).performScrollTo().assertIsDisplayed()
+                checkpoint("menu-open", "Complete six-action expansion open")
                 compose.onNode(hasText("History") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
             } else action("History")
             compose.onNodeWithText("Move history").assertIsDisplayed()
@@ -215,9 +244,11 @@ class UITourTest {
             action("Flip board")
             hold()
             assertEquals(!before, vm.state.flipped)
+            checkpoint("flipped", "Flipped board with player/capture strips")
             action("Flip board")
             assertEquals(before, vm.state.flipped)
             action("History")
+            checkpoint("history", "Move history and PGN export action")
             val monitor = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER),
                 Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true)
             try {
@@ -239,6 +270,7 @@ class UITourTest {
             field("Search time (100 to 5000 ms)").performScrollTo().performTextReplacement("99")
             dialog("Start game").performScrollTo().performClick()
             compose.onNodeWithText("Use whole numbers within the stated ranges.").performScrollTo().assertIsDisplayed()
+            checkpoint("invalid-time", "Advanced Elo options showing the invalid search-time error")
             close("Start a new game")
             assertEquals(moves, vm.state.moves)
         }
@@ -263,6 +295,7 @@ class UITourTest {
             assertFalse(vm.state.humanWhite)
             assertTrue(vm.state.flipped)
             compose.waitUntil(20000) { vm.state.moves.size == 1 }
+            checkpoint("computer-black", "Saved Elo settings: human plays Black after a computer opening")
         }
         stage("theme-rgb", "Apply Blue and adjust Custom RGB") {
             action("Theme")
@@ -272,18 +305,23 @@ class UITourTest {
             }
             dialog("Blue").performScrollTo().performClick()
             assertEquals("#a2c7eb", vm.state.theme)
+            checkpoint("blue-preset", "Blue theme selected in the color picker")
             dialog("Custom RGB").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Red color").performScrollTo()
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(64f) }
             assertNotEquals("#a2c7eb", vm.state.theme)
+            checkpoint("custom-rgb", "Custom RGB sliders after adjusting Red")
             close("Color theme")
         }
         stage("privacy-and-licenses", "Read the offline privacy policy and license notices") {
             action("About")
             dialog("Privacy policy").performScrollTo().performClick()
             compose.onNodeWithText("Public policy: https://", substring = true).performScrollTo().assertIsDisplayed()
+            checkpoint("policy", "Offline privacy policy, public URL and contact")
             close("Privacy policy")
             dialog("Read licenses").performScrollTo().performClick()
+            compose.onNodeWithTag("dialog-body-About Midnight Chess").performTouchInput { swipeUp() }
+            checkpoint("licenses", "Bundled corresponding-source and license notices")
             hold()
             close("About Midnight Chess")
         }
@@ -320,6 +358,7 @@ class UITourTest {
             field("Depth limit (1 to 64 plies)").performScrollTo().performTextReplacement("65")
             dialog("Apply settings").performScrollTo().performClick()
             compose.onNodeWithText("Use whole numbers within the stated ranges.").performScrollTo().assertIsDisplayed()
+            checkpoint("invalid-depth", "Suggestion settings reject depth 65")
             field("Depth limit (1 to 64 plies)").performScrollTo().performTextReplacement("1")
             field("Search time (100 to 5000 ms)").performScrollTo().performTextReplacement("100")
             dialog("Apply settings").performScrollTo().performClick()
@@ -337,11 +376,13 @@ class UITourTest {
             action("Training")
             dialog("How reset works").performScrollTo().performClick()
             compose.onNodeWithText("Checks your moves from latest", substring = true).performScrollTo().assertIsDisplayed()
+            checkpoint("reset-help", "Training explanation of mistake rewinds")
             compose.onNode(isToggleable() and hasAnyAncestor(isDialog())).performScrollTo().performClick()
             assertFalse(vm.state.legalHints)
             close("Training tools")
             tap("e8")
             hold()
+            checkpoint("legal-hints-off", "Selected king with legal-move hints disabled")
             action("Training")
             compose.onNode(isToggleable() and hasAnyAncestor(isDialog())).performScrollTo().performClick()
             assertTrue(vm.state.legalHints)
@@ -349,6 +390,7 @@ class UITourTest {
             tap("e8")
             tap("e8")
             hold()
+            checkpoint("legal-hints-on", "Selected king with legal-move hints enabled")
         }
         val mate = listOf("f2f3", "e7e5", "g2g4", "d8h4")
         seed(mate)
@@ -358,6 +400,7 @@ class UITourTest {
             compose.waitUntil(30000) { vm.busy == null && (vm.mistake != null || vm.resetOutcome != null) }
             assertNotNull("Expected the decisive g4 mistake", vm.mistake)
             assertEquals(2, vm.mistake!!.index)
+            checkpoint("confirm-reset", "Reset confirmation before cancelling")
             close("Reset to last good move?")
             assertEquals(mate, vm.state.moves)
             action("Training")
@@ -365,6 +408,7 @@ class UITourTest {
             compose.waitUntil(30000) { vm.busy == null && vm.mistake != null }
             dialog("Reset position").performScrollTo().performClick()
             assertEquals(listOf("f2f3", "e7e5"), vm.state.moves)
+            checkpoint("rewound-board", "Board after confirming the mistake rewind")
         }
         seed(listOf("e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6"), computer = true)
         stage("win-result", "Play checkmate and show the win result treatment") {
@@ -378,8 +422,11 @@ class UITourTest {
             assertTrue(vm.board.isMated)
             compose.onNodeWithText("Black wins · Checkmate").assertIsDisplayed()
         }
-        seed(mate, computer = true)
-        stage("loss-result", "Restore a completed human loss and show its explicit result treatment") {
+        seed(mate.take(2), computer = true, engineTime = 1000)
+        stage("loss-result", "Computer delivers checkmate and animates the human-loss result") {
+            move("g2", "g4")
+            compose.waitUntil(20000) { vm.state.moves.size == 4 && vm.busy == null }
+            assertTrue("Real Stockfish should find the mate in one", vm.board.isMated)
             compose.onNodeWithText("You lost · Checkmate").assertIsDisplayed()
         }
         val maximum = instrumentation.context.assets.open("max-captures.txt").bufferedReader()

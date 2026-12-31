@@ -19,6 +19,11 @@ animation ordering, accessibility semantics, and rule-specific edge cases.
 The GIFs contain only emulator-rendered app frames, resized with their aspect
 ratio preserved. They contain fixture games, not user data. Original MP4s and
 full-resolution checkpoint stills accompany the GIFs.
+GIFs skip launch/fixture setup before the first exercised step. The original
+MP4 is untrimmed and has play/pause/seek controls in the gallery. Timestamps
+refer to that original video. Representative stills are captured while the menu,
+history, validation error, RGB picker, policy, training help, and reset confirmation
+are actually visible, not only after those dialogs close.
 
 ## Proposed review matrix
 
@@ -44,7 +49,7 @@ multi-window, or Play device-compatibility certifications.
 |---|---|
 | `01-play.gif` | Start local game through UI; legal-destination selection; e4 and Undo; castling king/rook placement; en passant capture; cancel promotion and promote to Queen/Rook/Bishop/Knight; real Stockfish forced king capture; computer-game two-ply Undo |
 | `02-menus-settings.gif` | Expand full action menu where supported; Flip twice; History; intercept the PGN chooser launch without opening a receiving app; choose Black/Skill/Elo and reject invalid time without replacing the game; save skill then Elo; exercise six theme presets and custom RGB; read offline privacy policy and licenses; restore the actual saved game/theme/orientation |
-| `03-training-endings.gif` | Reject invalid suggestion depth and save valid limits; real forced-move suggestion without changing history; reset help; legal-hint switch off/on; find, cancel, and confirm a mistake rewind; human win and local checkmate; legal terminal fixture with all 15 opposing pieces captured by each side |
+| `03-training-endings.gif` | Reject invalid suggestion depth and save valid limits; real forced-move suggestion without changing history; reset help; legal-hint switch off/on; find, cancel, and confirm a mistake rewind; human win, real computer-delivered human loss, and local checkmate; legal terminal fixture with all 15 opposing pieces captured by each side |
 
 Seeds set only the initial chess position and settings. Moves, dialogs, menu
 choices, validation, engine requests, and rewinds are exercised through actual
@@ -83,6 +88,8 @@ timeout is a failure, even if the UI assertions pass. Videos are not silently
 truncated, app frames are not rearranged, and failed chapters are not retried
 until they appear successful. A smoke run does not satisfy the full-matrix
 `Visual review complete` check. Artifacts expire after 30 days.
+The tour checks that landscape status/result text is fully visible rather than
+accepting a thin visible sliver as sufficient.
 
 ## What the human reviewer should evaluate
 
