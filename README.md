@@ -176,9 +176,10 @@ There is no production publication step.
 ### One-time internal publishing setup
 
 1. In GitHub repository **Settings → Environments**, create `play-internal`.
-   Add a required reviewer and restrict deployment branches to `main`.
-   The workflow refuses real publishing unless a required reviewer is configured.
-   Allow the owner to approve their own run if they are the only maintainer.
+   Leave **Required reviewers** empty and restrict deployment branches to `main`.
+   Internal testing requires no separate approval after manually running the
+   workflow. A future production workflow should use a separate environment
+   with required reviewers; this workflow cannot publish to production.
 2. In Google Cloud, enable the **Google Play Android Developer API** and create
    a dedicated service account. No Google Cloud Owner/Editor role is needed just
    to publish to Play. Create its JSON key and keep it private.
@@ -224,7 +225,7 @@ contact Google Play. The metadata records the exact source commit and version
 code; `PLAY_VERSION_CODE` overrides only the code during that build.
 
 When ready, run again with the same reviewed inputs and **dry_run** unchecked.
-Approve the protected environment deployment. The job restores credentials into
+No additional environment approval is required. The job restores credentials into
 private temporary files, signs the AAB, verifies its signature, publishes the
 matching complete GPL source as a GitHub prerelease, and uploads the AAB to Play
 **Internal testing** with status `completed`. It does not use **Internal app
@@ -234,7 +235,8 @@ source prerelease only when its commit and archive digest match exactly.
 
 Credentials are not included in artifacts or source archives and temporary key
 files are deleted even after an upload error. Restrict changes to publishing
-workflows, and review the exact commit before approving access to environment
+workflows, and review the exact commit before manually running a real upload.
+Keep the environment's main-only branch restriction enabled to protect its
 secrets. Google Play approval/processing and account eligibility remain external
 requirements. An already-used version code cannot be uploaded again, even if a
 previous release was discarded.
