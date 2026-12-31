@@ -160,6 +160,13 @@ class OfflineAppTest {
                 (board.right - board.left).value >= (screen.right - screen.left).value - 28f)
         }
         if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
+            val content = compose.onNodeWithTag("portrait-content").getUnclippedBoundsInRoot()
+            val header = compose.onNodeWithTag("game-header").getUnclippedBoundsInRoot()
+            val actionGroup = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
+            val topSpace = header.top - content.top
+            val bottomSpace = content.bottom - actionGroup.bottom
+            assertTrue("Spare portrait height must be balanced instead of left beneath the buttons: top=$topSpace bottom=$bottomSpace",
+                kotlin.math.abs((topSpace - bottomSpace).value) <= 1f)
             val boardArea = compose.onNodeWithTag("board-area").getUnclippedBoundsInRoot()
             val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
             val actions = compose.onNodeWithText("New game").getUnclippedBoundsInRoot()
@@ -171,6 +178,8 @@ class OfflineAppTest {
                 kotlin.math.abs((actions.left - board.left).value) <= 1f &&
                     kotlin.math.abs((right.right - board.right).value) <= 1f &&
                     kotlin.math.abs((undo.left - board.left).value) <= 1f)
+            assertTrue("Header controls must stay centered with the board",
+                kotlin.math.abs(((header.left + header.right) / 2 - (board.left + board.right) / 2).value) <= 1f)
         }
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
@@ -179,6 +188,27 @@ class OfflineAppTest {
     private fun shell(command: String) {
         val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
         android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
+    }
+
+    @Test fun portraitWhitespaceIsBalancedOnTallAndSmallPhonesWithoutShrinkingTheBoard() {
+        compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
+        val density = compose.activity.resources.displayMetrics.density
+        val originalFontScale = compose.activity.resources.configuration.fontScale
+        try {
+            for ((width, height) in listOf(411 to 891, 360 to 800, 320 to 568)) {
+                shell("wm size ${(width * density).toInt()}x${(height * density).toInt()}")
+                compose.waitUntil(10000) {
+                    val config = compose.activity.resources.configuration
+                    kotlin.math.abs(config.screenWidthDp - width) <= 2 &&
+                        kotlin.math.abs(config.screenHeightDp - height) <= 2
+                }
+                compose.waitForIdle()
+                assertMainControlsFit()
+            }
+        } finally {
+            shell("settings put system font_scale $originalFontScale")
+            shell("wm size reset")
+        }
     }
 
     @Test fun entryButtonsAndBoardFitSmallPortraitAndLandscapeWithoutScrolling() {

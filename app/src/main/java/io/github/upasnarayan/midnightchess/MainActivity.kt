@@ -133,31 +133,29 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 }
             } else {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("game-screen")) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Midnight Chess", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { dialog = "theme" }) { Text("Theme") }
-                        TextButton(onClick = { dialog = "about" }) { Text("About") }
-                    }
                     BoxWithConstraints(Modifier.weight(1f)) {
                         val wide = maxWidth >= 700.dp || (maxWidth >= 480.dp && maxWidth > maxHeight)
                         if (wide) {
-                            Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight(), compact = true)
-                                Column(Modifier.width(250.dp).fillMaxHeight()) {
-                                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Column(Modifier.fillMaxSize()) {
+                                GameHeader({ dialog = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+                                Row(Modifier.weight(1f).fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight(), compact = true)
+                                    Column(Modifier.width(250.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                                         GameStatus(vm)
+                                        MainActions(vm, { dialog = it }, spacious = false)
+                                        BoardLegend(palette)
                                     }
-                                    MainActions(vm, { dialog = it }, spacious = false)
-                                    BoardLegend(palette)
                                 }
                             }
                         } else {
-                            val compact = maxHeight < 560.dp * LocalDensity.current.fontScale
+                            val compact = maxHeight - 48.dp < 560.dp * LocalDensity.current.fontScale
                             val availableWidth = maxWidth
                             var boardWidth by remember { mutableStateOf<Dp?>(null) }
-                            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)
+                                .testTag("portrait-content"),
+                                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
+                                GameHeader({ dialog = it }, Modifier.fillMaxWidth())
                                 GameStatus(vm)
                                 FittedBoard(vm, palette, Modifier.weight(1f, fill = false).fillMaxWidth(), compact,
                                     onBoardWidth = { boardWidth = it })
@@ -229,6 +227,15 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 AppDialog("Reset analysis", vm::dismissResetOutcome) { Text(result) }
             }
         }
+    }
+}
+
+@Composable
+private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.testTag("game-header"), verticalAlignment = Alignment.CenterVertically) {
+        Text("Midnight Chess", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        TextButton(onClick = { showDialog("theme") }) { Text("Theme") }
+        TextButton(onClick = { showDialog("about") }) { Text("About") }
     }
 }
 
@@ -318,7 +325,7 @@ private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Mod
 @Composable
 private fun GameStatus(vm: ChessViewModel) {
     val board = remember(vm.state.moves) { vm.board }
-    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).testTag("game-status"), verticalAlignment = Alignment.CenterVertically) {
             Text(vm.busy ?: board.status(), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.titleSmall, maxLines = 2)
             vm.hint?.takeIf { vm.busy == null }?.let { hint ->
@@ -333,7 +340,7 @@ private fun GameStatus(vm: ChessViewModel) {
 @Composable
 private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacious: Boolean = true,
     modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(top = if (spacious) 8.dp else 0.dp,
+    Column(modifier.fillMaxWidth().testTag("main-actions").padding(top = if (spacious) 8.dp else 0.dp,
         bottom = if (spacious) 12.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DialogAction("New game", { showDialog("new") }, modifier = Modifier.weight(1f).fillMaxHeight(), compact = true)
