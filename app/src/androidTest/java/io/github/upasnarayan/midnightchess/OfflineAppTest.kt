@@ -324,14 +324,23 @@ class OfflineAppTest {
         capturePlayerRows("captured-pieces-portrait.png")
         val previewDensity = compose.activity.resources.displayMetrics.density
         try {
-            for ((width, height) in listOf(360 to 800, 411 to 891)) {
+            for ((width, height) in listOf(360 to 800, 411 to 891, 600 to 960, 960 to 600,
+                800 to 1280, 1280 to 800)) {
                 shell("wm size ${(width * previewDensity).toInt()}x${(height * previewDensity).toInt()}")
                 compose.waitUntil(10000) {
                     val config = compose.activity.resources.configuration
                     kotlin.math.abs(config.screenWidthDp - width) <= 2 &&
                         kotlin.math.abs(config.screenHeightDp - height) <= 2
                 }
-                assertCapturedRows()
+                compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Black captured: White pawn").assertIsDisplayed()
+                if (width >= 700 || width >= 480 && width > height) {
+                    val region = compose.onNodeWithTag("fitted-board-region").getUnclippedBoundsInRoot()
+                    val actual = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
+                    assertEquals("Wide-layout captures must not reduce the largest fitting board",
+                        minOf((region.right - region.left).value, (region.bottom - region.top).value),
+                        (actual.right - actual.left).value, 1f)
+                } else assertMainControlsFit()
                 capturePlayerRows("captured-pieces-${width}x$height.png")
             }
         } finally { shell("wm size reset") }

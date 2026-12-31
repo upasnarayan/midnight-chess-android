@@ -210,9 +210,12 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                                     FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight())
                                     Column(Modifier.width(250.dp).fillMaxHeight(),
                                         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+                                        val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
+                                        PlayerLabel(top, vm)
                                         GameStatus(vm)
                                         MainActions(vm, { dialog = it }, spacious = false)
                                         BoardLegend(palette)
+                                        PlayerLabel(top.flip(), vm)
                                     }
                                 }
                             }
@@ -405,28 +408,8 @@ private fun SelectionText(text: String) {
 
 @Composable
 private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier) {
-    val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
-    Layout(modifier = modifier, content = {
-        Box { PlayerLabel(top, vm) }
-        Box { BoardArea(vm, palette, Modifier.fillMaxWidth(), compact = true) }
-        Box { PlayerLabel(top.flip(), vm) }
-    }) { measurables, constraints ->
-        val labelWidth = minOf(constraints.maxWidth, constraints.maxHeight)
-        val labelConstraints = Constraints(minWidth = labelWidth, maxWidth = labelWidth)
-        val opponent = measurables[0].measure(labelConstraints)
-        val player = measurables[2].measure(labelConstraints)
-        val gap = 8.dp.roundToPx()
-        val side = minOf(labelWidth,
-            (constraints.maxHeight - opponent.height - player.height - 2 * gap).coerceAtLeast(0))
-        val board = measurables[1].measure(Constraints.fixed(side, side))
-        val total = opponent.height + board.height + player.height + 2 * gap
-        val topY = (constraints.maxHeight - total) / 2
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            opponent.placeRelative((constraints.maxWidth - labelWidth) / 2, topY)
-            board.placeRelative((constraints.maxWidth - side) / 2, topY + opponent.height + gap)
-            player.placeRelative((constraints.maxWidth - labelWidth) / 2,
-                topY + opponent.height + gap + board.height + gap)
-        }
+    BoxWithConstraints(modifier.testTag("fitted-board-region"), contentAlignment = Alignment.Center) {
+        BoardArea(vm, palette, Modifier.width(minOf(maxWidth, maxHeight)), compact = true)
     }
 }
 

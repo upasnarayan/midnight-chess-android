@@ -74,8 +74,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - Each player's label shows the opposing pieces they have captured, in capture
   order, matching the website. In portrait, horizontally scrollable icons occupy
   the existing gaps between the labels and board without adding measured height
-  or shrinking the board. In landscape they share the label row.
-  Portrait and landscape both show the player labels.
+  or shrinking the board. Wide layouts keep labels and inline captures in the
+  side panel so the board retains the largest square fitting its own region.
   Lists derive from replayed move history, including en passant and captured
   promoted pieces, so undo, mistake rewinds, restored saves, and board flips
   remain consistent without additional saved state.
