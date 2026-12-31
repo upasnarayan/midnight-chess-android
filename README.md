@@ -169,15 +169,18 @@ Application ID: `io.github.upasnarayan.midnightchess`. Choose the permanent ID
 before the first Play release. The owner must configure production signing or
 Play App Signing, choose a release version, test on real devices, prepare store
 assets/support details, and complete current Play Console policy declarations.
-Ordinary CI never publishes to Google Play. The separate manually dispatched
-**Publish Play internal test** workflow can publish only to the `internal` track.
-There is no production publication step.
+Ordinary pushes never publish to Google Play. Publishing a versioned GitHub app
+release (for example `v0.1.0-alpha.13`, including a prerelease) automatically starts
+**Send app release to internal testing**. It resolves that tag's exact commit and
+configured version code, then starts **Publish Play internal test** on `main`
+with that immutable source commit. Drafts and source-only `play-internal-*`
+releases do not trigger uploads. There is no production publication step.
 
 ### One-time internal publishing setup
 
 1. In GitHub repository **Settings → Environments**, create `play-internal`.
    Leave **Required reviewers** empty and restrict deployment branches to `main`.
-   Internal testing requires no separate approval after manually running the
+   Internal testing requires no separate approval after starting the
    workflow. A future production workflow should use a separate environment
    with required reviewers; this workflow cannot publish to production.
 2. In Google Cloud, enable the **Google Play Android Developer API** and create
@@ -210,12 +213,28 @@ There is no production publication step.
 
 ### Publishing an internal test
 
-Open **Actions → Publish Play internal test → Run workflow** on `main`. Supply
+Normal flow: publish the reviewed GitHub app release. The version tag must match
+the app's `versionName`, and its `versionCode` must be unused on Play. The trigger
+uses short English notes linking to the full GitHub release notes. The workflow
+builds the tag's source, not a newer app from `main`. No user workflow click is
+needed. Layout-preview branches remain unpublished until explicitly released.
+
+To test the trigger against an existing release without uploading, run **Send
+app release to internal testing** with its tag and **dry_run** checked. Creating a
+GitHub release with a workflow's `GITHUB_TOKEN` does not generate another workflow
+run; such release-creation workflows must explicitly dispatch this trigger.
+Releases created by the owner or a separate authorized GitHub App use the normal
+published-release event.
+
+For recovery or a direct on-demand run, open **Actions → Publish Play internal
+test → Run workflow** on `main`. Supply
 an unused version code higher than every code already uploaded to Play, a name
 up to 50 characters, and English release notes up to 500 characters without
 `<en-US>` tags. Codes are explicit rather than derived from CI run numbers, which
 could collide with manually uploaded builds. `versionName` remains the app's
-configured version; update it in source for a new named app version.
+configured version; update it in source for a new named app version. A
+`source_ref` supplied by the release trigger selects the immutable release
+commit; leaving it blank builds the workflow commit.
 
 Leave **dry_run** checked first. It runs the existing JVM/lint/build and emulator
 checks and creates a `play-internal-package` artifact containing the unsigned
