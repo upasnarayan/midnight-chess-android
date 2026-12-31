@@ -237,7 +237,8 @@ class OfflineAppTest {
                 val padding = ((screen.bottom - screen.top) * .03f).coerceIn(8.dp, 32.dp)
                 val topPadding = header.top - screen.top
                 val bottomPadding = screen.bottom - actions.bottom
-                assertEquals("Top and bottom padding must stay balanced", topPadding.value, bottomPadding.value, 1f)
+                if (full)
+                    assertEquals("Top and bottom padding must stay balanced", topPadding.value, bottomPadding.value, 1f)
                 assertTrue("Padding must stay within the screen-relative limit",
                     topPadding >= 4.dp - 1.dp && topPadding <= padding + 1.dp)
                 val legendHeight = if (full) {
@@ -247,7 +248,7 @@ class OfflineAppTest {
                 val contentHeight = (header.bottom - header.top) + (turn.bottom - turn.top) +
                     (opponent.bottom - opponent.top) + width + (player.bottom - player.top) +
                     legendHeight + (actions.bottom - actions.top) + 24.dp
-                if (screen.bottom - screen.top - contentHeight >= padding * 2)
+                if (full && screen.bottom - screen.top - contentHeight >= padding * 2)
                     assertEquals("Spare space must preserve 3% edge padding", padding.value, topPadding.value, 1f)
             }
         } else {
@@ -299,9 +300,16 @@ class OfflineAppTest {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         for (label in listOf("Undo", "Suggest", "Options")) {
             val bounds = compose.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot()
-            assertTrue("$label needs a 48dp touch target", bounds.bottom - bounds.top >= 48.dp)
+            assertTrue("$label needs a readable 40dp visual surface", bounds.bottom - bounds.top >= 40.dp)
         }
-        compose.onNodeWithText("Options").performClick()
+        val group = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
+        assertTrue("The compact bar must retain 48dp touch regions", group.bottom - group.top >= 48.dp)
+        val screen = compose.onNodeWithTag("game-screen").fetchSemanticsNode().boundsInRoot
+        val options = compose.onNodeWithText("Options").fetchSemanticsNode().boundsInRoot
+        val density = compose.activity.resources.displayMetrics.density
+        compose.onNodeWithTag("game-screen").performTouchInput {
+            click(Offset(options.center.x - screen.left, options.top - screen.top - 2 * density))
+        }
         for (label in listOf("New game", "Flip board", "History", "Training", "Theme", "About")) {
             dialogNode(label).performScrollTo().assertIsDisplayed()
         }

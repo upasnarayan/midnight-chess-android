@@ -61,16 +61,15 @@ class MaximumCapturesTest {
                     val labelTag = if (side == Side.BLACK) "opponent-label" else "player-label"
                     val strip = compose.onNodeWithTag(labelTag).getUnclippedBoundsInRoot()
                     assertTrue(captures.left >= strip.left - 1.dp && captures.right <= strip.right + 1.dp)
+                    for (index in 0 until 15) {
+                        val piece = compose.onNodeWithTag("captured-${side.name.lowercase()}-$index",
+                            useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
+                        assertTrue("Every captured piece must fit inside the strip",
+                            piece.left >= strip.left - 1.dp && piece.right <= strip.right + 1.dp &&
+                                piece.top >= strip.top - 1.dp && piece.bottom <= strip.bottom + 1.dp)
+                    }
                 }
                 capture("maximum-captures-${width}x$height.png")
-                if (width == 320) {
-                    for (color in listOf("white", "black")) {
-                        compose.onNodeWithTag("captured-$color").performTouchInput {
-                            swipeLeft(durationMillis = 500)
-                        }
-                    }
-                    capture("maximum-captures-small-scrolled.png")
-                }
                 compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
                 assertEquals("Maximum captures cannot shrink or move the board", before,
                     compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())

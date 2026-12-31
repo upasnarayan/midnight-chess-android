@@ -49,6 +49,7 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - A width-first board: portrait phones and tablets use all available width
   except 8dp on each side. Landscape puts controls in a left rail, not above
   the board, and sizes the board to the remaining width and usable height.
+  Compact portrait actions stay pinned outside the scrollable board region.
   Player strips align to the portrait board edges or the landscape board's
   top and bottom in the rail.
 - Website-style header branding: a rounded knight badge and a single-line
@@ -79,8 +80,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   disabled system animations show the complete bar immediately. Undo clears it.
 - Each player's label shows the opposing pieces they have captured, in capture
   order, matching the website. Icons use a contrasting chip background and
-  a fixed-height strip so new captures never resize the board. Short portrait
-  windows put captures inline with the player labels.
+  wrap to another row when needed. Strips reserve enough height for all 15
+  opposing pieces at the current width so captures never resize the board.
   Lists derive from replayed move history, including en passant and captured
   promoted pieces, so undo, mistake rewinds, restored saves, and board flips
   remain consistent without additional saved state.

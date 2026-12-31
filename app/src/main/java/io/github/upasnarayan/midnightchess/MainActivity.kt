@@ -101,6 +101,34 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SpacedPortrait(
     height: Dp,
+    compact: Boolean,
+    header: @Composable () -> Unit,
+    status: @Composable () -> Unit,
+    opponent: @Composable () -> Unit,
+    player: @Composable () -> Unit,
+    legend: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+    board: @Composable () -> Unit
+) {
+    val padding = (height * .03f).coerceIn(8.dp, 32.dp)
+    if (compact) {
+        Column(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                SpacedPortraitContent(maxHeight, padding, false, header, status, opponent, player,
+                    legend, {}, board)
+            }
+            Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = padding)) { actions() }
+        }
+    } else {
+        SpacedPortraitContent(height, padding, true, header, status, opponent, player, legend, actions, board)
+    }
+}
+
+@Composable
+private fun SpacedPortraitContent(
+    height: Dp,
+    edgePadding: Dp,
+    bottomEdge: Boolean,
     header: @Composable () -> Unit,
     status: @Composable () -> Unit,
     opponent: @Composable () -> Unit,
@@ -132,15 +160,16 @@ private fun SpacedPortrait(
         val viewport = height.roundToPx()
         val gap = 4.dp.roundToPx()
         val elements = measured.sumOf { it.height }
-        val padding = ((viewport * .03f).roundToInt().coerceIn(8.dp.roundToPx(), 32.dp.roundToPx()))
-            .coerceAtMost(((viewport - elements - 6 * gap) / 2).coerceAtLeast(gap))
-        val total = maxOf(viewport, elements + 6 * gap + 2 * padding)
-        val extra = total - elements - 6 * gap - 2 * padding
+        val edges = if (bottomEdge) 2 else 1
+        val padding = edgePadding.roundToPx()
+            .coerceAtMost(((viewport - elements - 6 * gap) / edges).coerceAtLeast(gap))
+        val total = maxOf(viewport, elements + 6 * gap + edges * padding)
+        val extra = total - elements - 6 * gap - edges * padding
         val headerY = padding
         val opponentY = headerY + header.height + turn.height + 2 * gap + (extra * .45f).roundToInt()
         val boardY = opponentY + opponent.height + gap
         val playerY = boardY + board.height + gap
-        val actionsY = total - padding - actions.height
+        val actionsY = total - (if (bottomEdge) padding else 0) - actions.height
         layout(width, total) {
             header.placeRelative(0, headerY)
             turn.placeRelative(0, (headerY + header.height + opponentY - turn.height) / 2)
@@ -188,12 +217,11 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
         } else {
             val side = (maxWidth - 16.dp).coerceAtLeast(1.dp)
             val compact = maxHeight - side < 284.dp * fontScale
-            val inlineCaptures = maxHeight < 640.dp
-            SpacedPortrait(maxHeight,
+            SpacedPortrait(maxHeight, compact,
                 header = { GameHeader(showDialog, Modifier.fillMaxWidth(), compact) },
                 status = { GameStatus(vm) },
-                opponent = { PlayerLabel(top, vm, inlineCaptures) },
-                player = { PlayerLabel(top.flip(), vm, inlineCaptures) },
+                opponent = { PlayerLabel(top, vm) },
+                player = { PlayerLabel(top.flip(), vm) },
                 legend = { if (!compact) BoardLegend(palette) },
                 actions = {
                     if (compact) CompactActions(vm, showDialog)
@@ -439,7 +467,8 @@ private fun SelectionText(text: String) {
 @Composable
 private fun GameStatus(vm: ChessViewModel) {
     val board = remember(vm.state.moves) { vm.board }
-    val finished = board.finished && vm.busy == null
+    val gameOver = board.finished
+    val finished = gameOver && vm.busy == null
     val background = when {
         !finished -> Color.Transparent
         !board.isMated -> Color(0xffd0d3d8)
@@ -447,21 +476,22 @@ private fun GameStatus(vm: ChessViewModel) {
         else -> Color(0xff9db4d0)
     }
     val animations = rememberSystemAnimationsEnabled()
-    var previouslyFinished by remember { mutableStateOf(finished) }
+    var previouslyFinished by remember { mutableStateOf(gameOver) }
     var reveal by remember { mutableFloatStateOf(1f) }
-    LaunchedEffect(finished, animations) {
-        val animate = finished && !previouslyFinished && animations
-        previouslyFinished = finished
+    LaunchedEffect(gameOver, animations) {
+        val animate = gameOver && !previouslyFinished && animations
+        previouslyFinished = gameOver
         if (animate) {
             reveal = 0f
             animatePieceMovement(duration = 650) { reveal = it }
         } else reveal = 1f
     }
+    val visibleReveal = if (gameOver && !previouslyFinished && animations) 0f else reveal
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).testTag("game-status")
         .clip(RoundedCornerShape(6.dp))
         .background(if (finished) Color(0xffadb4af) else Color.Transparent)
         .drawWithContent {
-            if (finished) clipRect(right = size.width * reveal) { drawRect(background) }
+            if (finished) clipRect(right = size.width * visibleReveal) { drawRect(background) }
             drawContent()
         }
         .padding(horizontal = if (finished) 8.dp else 0.dp)
@@ -492,23 +522,29 @@ private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
         val labelStyle = if (maxWidth < 240.dp) MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp)
             else MaterialTheme.typography.labelLarge
         val stackedOptions = maxWidth < 240.dp
-        Column(Modifier.fillMaxWidth().testTag("main-actions"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+        Column(Modifier.fillMaxWidth().testTag("main-actions"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton(vm::undo, Modifier.weight(1f).heightIn(min = 48.dp),
+            OutlinedButton(vm::undo, Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 4.dp)
+                .heightIn(min = 40.dp), shape = RoundedCornerShape(8.dp),
                 enabled = canUndo, colors = outlinedColors,
                 border = BorderStroke(1.dp, if (canUndo) colors.primary else colors.onSurface.copy(alpha = .4f)),
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) { Text("Undo", style = labelStyle) }
-            OutlinedButton(vm::suggest, Modifier.weight(1f).heightIn(min = 48.dp),
+            OutlinedButton(vm::suggest, Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 4.dp)
+                .heightIn(min = 40.dp), shape = RoundedCornerShape(8.dp),
                 enabled = canSuggest, colors = outlinedColors,
                 border = BorderStroke(1.dp, if (canSuggest) colors.primary else colors.onSurface.copy(alpha = .4f)),
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) { Text("Suggest", style = labelStyle) }
-            if (!stackedOptions) Button({ showDialog("options") }, Modifier.weight(1f).heightIn(min = 48.dp),
+            if (!stackedOptions) Button({ showDialog("options") }, Modifier.weight(1f).heightIn(min = 48.dp)
+                .padding(vertical = 4.dp).heightIn(min = 40.dp), shape = RoundedCornerShape(8.dp),
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) { Text("Options", style = labelStyle) }
         }
         if (stackedOptions) Button({ showDialog("options") },
-            Modifier.align(Alignment.CenterHorizontally).widthIn(min = 96.dp).heightIn(min = 48.dp),
+            Modifier.align(Alignment.CenterHorizontally).widthIn(min = 96.dp).heightIn(min = 48.dp)
+                .padding(vertical = 4.dp).heightIn(min = 40.dp), shape = RoundedCornerShape(8.dp),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Options", style = labelStyle) }
+        }
         }
     }
 }
@@ -730,33 +766,36 @@ private fun BoardLegend(palette: BoardPalette) {
     }
 }
 @Composable
-private fun PlayerLabel(side: Side, vm: ChessViewModel, inlineCaptures: Boolean = false) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun PlayerLabel(side: Side, vm: ChessViewModel) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
     val name = if (computer) "Computer" else if (vm.state.computer) "You" else "${side.label()} player"
     val captured = remember(vm.state.moves, side) { vm.board.capturedBy(side) }
     val captureDescription = "${side.label()} captured: ${captured.joinToString { it.description() }}"
     val palette = remember(vm.state.theme) { boardPalette(vm.state.theme) }
-    val strip: @Composable (Modifier) -> Unit = { modifier ->
-        Row(modifier.horizontalScroll(rememberScrollState()).testTag("captured-${side.name.lowercase()}")
-            .clearAndSetSemantics { contentDescription = captureDescription },
-            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            captured.forEach { piece ->
-                PieceDrawing(piece, Modifier.size(18.dp).background(palette.light, RoundedCornerShape(3.dp)))
-            }
-        }
-    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(name, if (inlineCaptures) Modifier else Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (inlineCaptures) {
-                if (captured.isNotEmpty()) strip(Modifier.weight(1f).padding(horizontal = 4.dp))
-                else Spacer(Modifier.weight(1f))
-            }
             Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
         }
-        if (!inlineCaptures) Box(Modifier.fillMaxWidth().height(18.dp)) {
-            if (captured.isNotEmpty()) strip(Modifier.fillMaxWidth())
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = ((maxWidth + 2.dp) / 20.dp).toInt().coerceAtLeast(1)
+            val rows = (15 + columns - 1) / columns
+            val height = 18.dp * rows + 2.dp * (rows - 1)
+            Box(Modifier.fillMaxWidth().height(height)) {
+                if (captured.isNotEmpty()) FlowRow(Modifier.fillMaxWidth()
+                    .testTag("captured-${side.name.lowercase()}")
+                    .semantics(mergeDescendants = true) { contentDescription = captureDescription },
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    captured.forEachIndexed { index, piece ->
+                        PieceDrawing(piece, Modifier.size(18.dp)
+                            .testTag("captured-${side.name.lowercase()}-$index")
+                            .background(palette.light, RoundedCornerShape(3.dp)))
+                    }
+                }
+            }
         }
     }
 }
