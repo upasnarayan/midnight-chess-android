@@ -156,7 +156,7 @@ class OfflineAppTest {
         val config = compose.activity.resources.configuration
         if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT &&
             config.screenWidthDp >= 400 && config.screenHeightDp >= 720 && config.fontScale <= 1f) {
-            assertTrue("The board must use essentially all available phone width",
+            assertTrue("The board must use essentially all available phone width: board=${board.right - board.left} screen=${screen.right - screen.left}",
                 (board.right - board.left).value >= (screen.right - screen.left).value - 28f)
         }
         if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
@@ -469,6 +469,7 @@ class OfflineAppTest {
                         config.screenWidthDp <= 330 && config.fontScale >= 1.29f
                     }
                 }
+                compose.waitForIdle()
                 compose.onNodeWithText("Training").performClick()
                 assertEqualButtonPair("Suggest move", "Reset to last good move")
                 assertFullWidthDialogAction("Suggestion settings", "Training tools")

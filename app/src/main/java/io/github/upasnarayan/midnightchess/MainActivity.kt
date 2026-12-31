@@ -155,8 +155,10 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                                 .testTag("portrait-content"),
                                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                GameHeader({ dialog = it }, Modifier.fillMaxWidth())
-                                GameStatus(vm)
+                                Column(Modifier.fillMaxWidth()) {
+                                    GameHeader({ dialog = it }, Modifier.fillMaxWidth())
+                                    GameStatus(vm)
+                                }
                                 FittedBoard(vm, palette, Modifier.weight(1f, fill = false).fillMaxWidth(), compact,
                                     onBoardWidth = { boardWidth = it })
                                 if (compact) Box(Modifier.width(boardWidth ?: availableWidth)) { BoardLegend(palette) }
