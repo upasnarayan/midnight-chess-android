@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -15,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Square
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,7 +30,7 @@ class UITourTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val chapter = checkNotNull(InstrumentationRegistry.getArguments().getString("tourChapter"))
     private val planned = mapOf(
-        "01-play" to listOf("new-local", "legal-move-undo", "castling", "en-passant",
+        "01-play" to listOf("startup-loading", "new-local", "legal-move-undo", "castling", "en-passant",
             "promote-queen", "promote-rook", "promote-bishop", "promote-knight", "computer-reply"),
         "02-menus-settings" to listOf("expanded-menu", "flip-history-share", "difficulty-and-validation",
             "difficulty-save", "theme-rgb", "privacy-and-licenses", "restore-save"),
@@ -38,7 +40,7 @@ class UITourTest {
     private val events = JSONArray(checkNotNull(planned[chapter]).map {
         JSONObject().put("id", it).put("description", "Not reached").put("status", "not-run")
     })
-    private val started = InstrumentationRegistry.getArguments().getString("tourRecordingStartMs")?.toLong()
+    private val started = InstrumentationRegistry.getArguments().getString("tourStartMs")?.toLong()
         ?: SystemClock.elapsedRealtime()
     private var seedId = 0
     private var activeEvent: JSONObject? = null
@@ -63,6 +65,7 @@ class UITourTest {
         assertNull(vm.error)
         hold()
         assertStatusReadable()
+        assertControlsAndCapturesVisible()
     }
 
     private fun hold(frames: Int = 45) {
@@ -81,6 +84,26 @@ class UITourTest {
         val density = compose.activity.resources.displayMetrics.density
         assertEquals("Turn/result text must be fully visible",
             (full.bottom - full.top).value * density, node.fetchSemanticsNode().boundsInRoot.height, density)
+    }
+
+    private fun assertControlsAndCapturesVisible() {
+        val condensed = compose.onAllNodesWithContentDescription("More options").fetchSemanticsNodes().isNotEmpty()
+        for (label in listOf("Undo", "Suggest", "New") +
+            if (condensed) emptyList() else listOf("Flip", "History", "Training")) {
+            compose.onNodeWithText(label).assertIsDisplayed()
+        }
+        val config = compose.activity.resources.configuration
+        if (config.screenWidthDp < config.screenHeightDp && config.screenWidthDp <= 330 && config.fontScale <= 1.31f) {
+            for (color in listOf("white", "black")) {
+                if (compose.onAllNodesWithTag("captured-$color").fetchSemanticsNodes().isNotEmpty()) {
+                    val node = compose.onNodeWithTag("captured-$color")
+                    val full = node.getUnclippedBoundsInRoot()
+                    val density = compose.activity.resources.displayMetrics.density
+                    assertEquals("Capture icons must be fully visible",
+                        (full.bottom - full.top).value * density, node.fetchSemanticsNode().boundsInRoot.height, density)
+                }
+            }
+        }
     }
 
     private fun checkpoint(id: String, description: String) {
@@ -104,6 +127,7 @@ class UITourTest {
             action()
             hold()
             assertStatusReadable()
+            assertControlsAndCapturesVisible()
             assertNull(vm.error)
             val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
             val filename = "$chapter-$id.png"
@@ -170,10 +194,45 @@ class UITourTest {
     }
 
     private fun play() {
+        stage("startup-loading", "Real loading screen, reduced-motion loading and restored board") {
+            val gate = CompletableDeferred<SavedState>()
+            val originalScale = Settings.Global.getString(instrumentation.targetContext.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE)
+            instrumentation.uiAutomation.adoptShellPermissionIdentity("android.permission.WRITE_SECURE_SETTINGS")
+            try {
+                compose.activityRule.scenario.onActivity { activity ->
+                    vm = ChessViewModel(activity.application) { gate.await() }
+                    val id = ++seedId
+                    activity.setContent { key(id) { MidnightApp(vm) } }
+                }
+                compose.onNodeWithText("Loading game").assertIsDisplayed()
+                compose.onNodeWithTag("loading-spinner", useUnmergedTree = true).assertExists()
+                checkpoint("loading", "Real startup while background saved-game restoration is held by the test")
+                assertTrue(Settings.Global.putFloat(instrumentation.targetContext.contentResolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE, 0f))
+                compose.waitUntil(10000) {
+                    compose.onAllNodesWithTag("loading-spinner", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+                }
+                compose.onNodeWithText("Restoring saved game").assertIsDisplayed()
+                checkpoint("loading-reduced-motion", "Loading with system animations disabled: text instead of a frozen spinner")
+                assertTrue(Settings.Global.putString(instrumentation.targetContext.contentResolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE, originalScale))
+                gate.complete(SavedState(computer = false, moves = listOf("e2e4")))
+                compose.waitUntil(20000) { vm.loaded }
+                checkpoint("restored-board", "Restored game after startup completes")
+            } finally {
+                gate.complete(SavedState(computer = false))
+                assertTrue(Settings.Global.putString(instrumentation.targetContext.contentResolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE, originalScale))
+                instrumentation.uiAutomation.dropShellPermissionIdentity()
+            }
+        }
         seed()
         stage("new-local", "Start a local game through New") {
+            checkpoint("main-controls", "All six actions where space permits; compact primary bar only when constrained")
             action("New game")
             dialog("Local").performScrollTo().performClick()
+            checkpoint("new-local-dialog", "Local-game setup before starting")
             dialog("Start game").performScrollTo().performClick()
             assertTrue(vm.state.moves.isEmpty())
             assertFalse(vm.state.computer)
@@ -182,6 +241,7 @@ class UITourTest {
             tap("e2")
             hold()
             compose.onNodeWithContentDescription("e4, empty, legal destination").assertExists()
+            checkpoint("legal-destinations", "Selected pawn and legal destinations before playing")
             tap("e4")
             hold()
             assertEquals(listOf("e2e4"), vm.state.moves)
@@ -209,7 +269,8 @@ class UITourTest {
                 close("Promote pawn")
                 assertEquals(promotion, vm.state.moves)
                 move("b7", "a8")
-                dialog(label).performScrollTo().performClick()
+                checkpoint("piece-picker", "Promotion icon buttons: Queen/Rook above Bishop/Knight")
+                compose.onNode(hasContentDescription(label) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
                 assertEquals(piece, vm.board.getPiece(Square.A8))
             }
         }
@@ -235,8 +296,12 @@ class UITourTest {
                     compose.onNode(hasText(text) and hasAnyAncestor(isPopup())).performScrollTo().assertIsDisplayed()
                 checkpoint("menu-open", "Complete six-action expansion open")
                 compose.onNode(hasText("History") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
-            } else action("History")
+            } else {
+                checkpoint("all-actions", "All six actions visible directly without opening a menu")
+                action("History")
+            }
             compose.onNodeWithText("Move history").assertIsDisplayed()
+            checkpoint("history-dialog", "Move history dialog")
             close("Move history")
         }
         stage("flip-history-share", "Flip twice; inspect History and intercept PGN sharing without sending") {
@@ -264,7 +329,9 @@ class UITourTest {
             dialog("Black").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Computer skill level").performScrollTo()
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+            checkpoint("skill-controls", "Computer setup with skill slider and human playing Black")
             dialog("Advanced").performScrollTo().performClick()
+            checkpoint("advanced-controls", "Advanced computer settings before editing")
             compose.onNodeWithContentDescription("Use Elo instead of skill level").performScrollTo().performClick()
             field("UCI_Elo (1320 to 3190)").performScrollTo().performTextReplacement("1600")
             field("Search time (100 to 5000 ms)").performScrollTo().performTextReplacement("99")
@@ -302,6 +369,7 @@ class UITourTest {
             for (preset in listOf("Green", "Purple", "Rose", "Amber", "Teal")) {
                 dialog(preset).performScrollTo().performClick()
                 hold()
+                checkpoint("theme-${preset.lowercase()}", "$preset theme selected in the color picker")
             }
             dialog("Blue").performScrollTo().performClick()
             assertEquals("#a2c7eb", vm.state.theme)
@@ -315,6 +383,7 @@ class UITourTest {
         }
         stage("privacy-and-licenses", "Read the offline privacy policy and license notices") {
             action("About")
+            checkpoint("about", "About dialog before opening privacy and licenses")
             dialog("Privacy policy").performScrollTo().performClick()
             compose.onNodeWithText("Public policy: https://", substring = true).performScrollTo().assertIsDisplayed()
             checkpoint("policy", "Offline privacy policy, public URL and contact")
@@ -353,7 +422,9 @@ class UITourTest {
         seed(listOf("e2e4", "e7e5", "d1h5", "b8c6", "h5f7"))
         stage("suggestion-settings", "Reject depth 65, then save time 100ms and depth 1") {
             action("Training")
+            checkpoint("training-dialog", "Training tools and suggestion limits")
             dialog("Suggestion settings").performScrollTo().performClick()
+            checkpoint("default-suggestion-settings", "Default suggestion settings")
             dialog("Advanced").performScrollTo().performClick()
             field("Depth limit (1 to 64 plies)").performScrollTo().performTextReplacement("65")
             dialog("Apply settings").performScrollTo().performClick()
@@ -415,6 +486,10 @@ class UITourTest {
             move("h5", "f7")
             assertTrue(vm.board.isMated)
             compose.onNodeWithText("You won · Checkmate").assertIsDisplayed()
+            checkpoint("winning-board", "Final board and human-win result")
+            action("New game")
+            checkpoint("new-after-win", "New-game dialog over the finished winning board")
+            close("Start a new game")
         }
         seed(mate.dropLast(1))
         stage("local-result", "Play Black's checkmate in a local game") {
@@ -433,6 +508,7 @@ class UITourTest {
             .use { it.readText().trim().split(Regex("\\s+")) }
         seed(maximum.dropLast(1))
         stage("maximum-captures-draw", "Finish a legal game with 15 captured pieces per side and a draw") {
+            checkpoint("before-final-capture", "Board immediately before the final capture and draw")
             val before = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
             move("f5", "g5")
             assertTrue(vm.board.hasInsufficientMaterial)
