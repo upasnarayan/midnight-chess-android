@@ -437,6 +437,7 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     val legal = remember(vm.state.moves, vm.selected) { board.legalMoves().filter { it.from == vm.selected }.map { it.to }.toSet() }
     val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
     val coordinateSize = 14.dp * LocalDensity.current.fontScale
+    val coordinateBacking = LocalDensity.current.fontScale > 1.1f
     Column(modifier.testTag("board-area"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!compact) PlayerLabel(top, vm)
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard")
@@ -518,12 +519,14 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                 }
                             }
                             if (col == 0) Box(Modifier.align(Alignment.TopStart).size(coordinateSize)
-                                .background(base).graphicsLayer { alpha = if (flipping) 0f else 1f }
+                                .background(if (coordinateBacking) base else Color.Transparent)
+                                .graphicsLayer { alpha = if (flipping) 0f else 1f }
                                 .testTag("rank-${rank + 1}"), contentAlignment = Alignment.Center) {
                                 Text("${rank + 1}", color = Color(0xff141817), fontSize = 9.sp, lineHeight = 12.sp)
                             }
                             if (row == 7) Box(Modifier.align(Alignment.BottomEnd).size(coordinateSize)
-                                .background(base).graphicsLayer { alpha = if (flipping) 0f else 1f }
+                                .background(if (coordinateBacking) base else Color.Transparent)
+                                .graphicsLayer { alpha = if (flipping) 0f else 1f }
                                 .testTag("file-${'a' + file}"), contentAlignment = Alignment.Center) {
                                 Text("${'a' + file}", color = Color(0xff141817), fontSize = 9.sp, lineHeight = 12.sp)
                             }
@@ -538,7 +541,7 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                 val clearCoordinates = Path().apply {
                     fillType = PathFillType.EvenOdd
                     addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
-                    for (index in 0..7) {
+                    if (coordinateBacking) for (index in 0..7) {
                         addRect(androidx.compose.ui.geometry.Rect(0f, index * cell, labelSize, index * cell + labelSize))
                         addRect(androidx.compose.ui.geometry.Rect((index + 1) * cell - labelSize,
                             size.height - labelSize, (index + 1) * cell, size.height))

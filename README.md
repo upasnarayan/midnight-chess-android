@@ -66,6 +66,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   Short game-status labels omit terminal periods; descriptions use sentences.
 - File letters and rank numbers stay inside the board without reducing its size.
   Thinner highlight borders leave protected gaps around coordinate labels.
+  At normal text size the coordinate badges are transparent, so their background
+  does not cut corners off pieces. Large text retains a readable backing.
 
 All engine code and neural-network data are in the native library. There is no
 INTERNET permission, runtime download, telemetry, account, or remote multiplayer.
