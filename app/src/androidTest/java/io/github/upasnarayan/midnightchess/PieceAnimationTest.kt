@@ -46,10 +46,10 @@ class PieceAnimationTest {
         check(Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, scale))
     }
 
-    private fun localGame(): ChessViewModel {
+    private fun renderGame(saved: SavedState): ChessViewModel {
         lateinit var vm: ChessViewModel
         compose.activityRule.scenario.onActivity { activity ->
-            vm = ChessViewModel(activity.application) { SavedState(computer = false) }
+            vm = ChessViewModel(activity.application) { saved }
             activity.setContent { MidnightApp(vm) }
         }
         compose.waitUntil(10000) { vm.loaded }
@@ -57,6 +57,8 @@ class PieceAnimationTest {
         assertNull("Restoring a game must not replay old animations", vm.boardMotion)
         return vm
     }
+
+    private fun localGame() = renderGame(SavedState(computer = false))
 
     private fun whitePawnCenter(bitmap: Bitmap, from: Rect, to: Rect): Float? {
         val x0 = maxOf(0, from.left.toInt() + 4)
@@ -199,6 +201,25 @@ class PieceAnimationTest {
             assertTrue(vm.state.moves.isEmpty())
             vm.cancel()
             vm.setHints(HintSettings())
+        }
+    }
+
+    @Test fun undoChoosesComputerReplyThenHumanMoveButLocalModeOnlyOneMove() {
+        for (computer in listOf(false, true)) {
+            val vm = renderGame(SavedState(computer = computer, moves = listOf("e2e4", "e7e5")))
+            compose.activityRule.scenario.onActivity {
+                vm.undo()
+                val frames = checkNotNull(vm.boardMotion).frames
+                assertEquals(if (computer) 2 else 1, frames.size)
+                assertEquals(PieceMotion(Square.E5, Square.E7,
+                    com.github.bhlangonijr.chesslib.Piece.BLACK_PAWN), frames[0].motions.single())
+                if (computer) {
+                    assertEquals(PieceMotion(Square.E4, Square.E2,
+                        com.github.bhlangonijr.chesslib.Piece.WHITE_PAWN), frames[1].motions.single())
+                }
+                assertEquals(if (computer) emptyList<String>() else listOf("e2e4"), vm.state.moves)
+            }
+            compose.waitUntil(10000) { vm.boardMotion == null }
         }
     }
 }

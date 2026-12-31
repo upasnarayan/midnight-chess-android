@@ -40,6 +40,9 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
   In portrait, controls follow the board without a stretched blank gap.
+  Compact player labels and legend line heights leave the board nearly the full
+  available width on standard phones while keeping every action visible. Both
+  button rows share the board's side edges and use compact rectangular controls.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Suggestion and selection borders stay inset inside their squares, including
   when the board is flipped. Theme presets and the footer stay visible, with

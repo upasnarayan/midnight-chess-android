@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import android.view.animation.PathInterpolator
@@ -152,12 +153,15 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                             }
                         } else {
                             val compact = maxHeight < 560.dp * LocalDensity.current.fontScale
+                            var boardWidth by remember { mutableStateOf<Dp?>(null) }
                             Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
                                 GameStatus(vm)
-                                FittedBoard(vm, palette, Modifier.weight(1f, fill = false).fillMaxWidth(), compact)
-                                if (compact) BoardLegend(palette)
-                                MainActions(vm, { dialog = it })
+                                FittedBoard(vm, palette, Modifier.weight(1f, fill = false).fillMaxWidth(), compact,
+                                    onBoardWidth = { boardWidth = it })
+                                if (compact) Box(Modifier.width(boardWidth ?: maxWidth)) { BoardLegend(palette) }
+                                MainActions(vm, { dialog = it }, modifier = Modifier.width(boardWidth ?: maxWidth))
                             }
                         }
                     }
@@ -300,10 +304,12 @@ private fun SelectionText(text: String) {
 }
 
 @Composable
-private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier, compact: Boolean = false) {
-    val surround = if (compact) 0.dp else 96.dp * LocalDensity.current.fontScale
+private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier, compact: Boolean = false,
+    onBoardWidth: (Dp) -> Unit = {}) {
+    val surround = if (compact) 0.dp else 56.dp * LocalDensity.current.fontScale
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val width = minOf(maxWidth, (maxHeight - surround).coerceAtLeast(1.dp))
+        SideEffect { onBoardWidth(width) }
         BoardArea(vm, palette, Modifier.width(width), compact)
     }
 }
@@ -311,23 +317,22 @@ private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Mod
 @Composable
 private fun GameStatus(vm: ChessViewModel) {
     val board = remember(vm.state.moves) { vm.board }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(vm.busy ?: board.status(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(vm.busy ?: board.status(), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.titleSmall, maxLines = 2)
             vm.hint?.takeIf { vm.busy == null }?.let { hint ->
                 val san = remember(vm.state.moves, hint) { sanHistory(vm.state.moves + hint).last() }
                 Text("Suggested: $san",
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
         }
         if (vm.busy == null && vm.computerTurn) TextButton(onClick = vm::scheduleComputer) { Text("Retry move") }
     }
 }
 
 @Composable
-private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacious: Boolean = true) {
-    Column(Modifier.fillMaxWidth().padding(top = if (spacious) 8.dp else 0.dp,
+private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacious: Boolean = true,
+    modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(top = if (spacious) 8.dp else 0.dp,
         bottom = if (spacious) 12.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DialogAction("New game", { showDialog("new") }, modifier = Modifier.weight(1f).fillMaxHeight(), compact = true)
@@ -391,7 +396,7 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     val legal = remember(vm.state.moves, vm.selected) { board.legalMoves().filter { it.from == vm.selected }.map { it.to }.toSet() }
     val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
     val coordinateSize = 14.dp * LocalDensity.current.fontScale
-    Column(modifier.testTag("board-area"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.testTag("board-area"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!compact) PlayerLabel(top, vm)
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard")
             .background(palette.panel).border(2.dp, palette.panel).padding(2.dp).clipToBounds()
@@ -552,8 +557,8 @@ private fun PlayerLabel(side: Side, vm: ChessViewModel) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
     val name = if (computer) "Computer" else if (vm.state.computer) "You" else "${side.label()} player"
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        Text("${side.label()} pieces", style = MaterialTheme.typography.bodySmall)
+        Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+        Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -561,7 +566,7 @@ private fun PlayerLabel(side: Side, vm: ChessViewModel) {
 private fun Legend(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.size(9.dp).background(color))
-        Text(label, fontSize = 9.sp)
+        Text(label, fontSize = 9.sp, lineHeight = 12.sp)
     }
 }
 
@@ -671,18 +676,19 @@ private fun NumberField(label: String, value: String, change: (String) -> Unit, 
 private fun DialogAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     outlined: Boolean = false, enabled: Boolean = true, compact: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
-    val actionModifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("action-$label")
-    val padding = PaddingValues(horizontal = if (compact) 4.dp else 12.dp, vertical = 10.dp)
+    val actionModifier = modifier.fillMaxWidth().heightIn(min = if (compact) 40.dp else 48.dp).testTag("action-$label")
+    val padding = PaddingValues(horizontal = if (compact) 4.dp else 12.dp, vertical = if (compact) 6.dp else 10.dp)
+    val shape = if (compact) RoundedCornerShape(8.dp) else ButtonDefaults.shape
     val content: @Composable RowScope.() -> Unit = {
         Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge)
     }
-    if (outlined) OutlinedButton(onClick, actionModifier, enabled = enabled, contentPadding = padding,
+    if (outlined) OutlinedButton(onClick, actionModifier, enabled = enabled, contentPadding = padding, shape = shape,
         border = BorderStroke(1.dp, if (enabled) scheme.primary else scheme.onSurface.copy(alpha = .4f)),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = scheme.surface, contentColor = scheme.primary,
             disabledContainerColor = scheme.surface, disabledContentColor = scheme.onSurface.copy(alpha = .55f)),
         content = content)
-    else Button(onClick, actionModifier, enabled = enabled, contentPadding = padding, content = content)
+    else Button(onClick, actionModifier, enabled = enabled, contentPadding = padding, shape = shape, content = content)
 }
 
 @Composable

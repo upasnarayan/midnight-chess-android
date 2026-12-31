@@ -154,12 +154,23 @@ class OfflineAppTest {
         val height = board.bottom - board.top
         assertTrue("Board must stay square", kotlin.math.abs(width.value - height.value) <= .75f)
         val config = compose.activity.resources.configuration
+        if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT &&
+            config.screenWidthDp >= 400 && config.screenHeightDp >= 720 && config.fontScale <= 1f) {
+            assertTrue("The board must use essentially all available phone width",
+                (board.right - board.left).value >= (screen.right - screen.left).value - 28f)
+        }
         if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
             val boardArea = compose.onNodeWithTag("board-area").getUnclippedBoundsInRoot()
             val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
             val actions = compose.onNodeWithText("New game").getUnclippedBoundsInRoot()
             assertTrue("Portrait actions must follow the board without a stretched blank gap",
                 actions.top - maxOf(boardArea.bottom, legend.bottom) < 28.dp)
+            val right = compose.onNodeWithText("History").getUnclippedBoundsInRoot()
+            val undo = compose.onNodeWithText("Undo move").getUnclippedBoundsInRoot()
+            assertTrue("The board and both button rows must share the same side edges",
+                kotlin.math.abs((actions.left - board.left).value) <= 1f &&
+                    kotlin.math.abs((right.right - board.right).value) <= 1f &&
+                    kotlin.math.abs((undo.left - board.left).value) <= 1f)
         }
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
