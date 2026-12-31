@@ -204,18 +204,25 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                     BoxWithConstraints(Modifier.weight(1f)) {
                         val wide = maxWidth >= 700.dp || (maxWidth >= 480.dp && maxWidth > maxHeight)
                         if (wide) {
+                            val shortPanel = maxHeight < 400.dp
                             Column(Modifier.fillMaxSize()) {
                                 GameHeader({ dialog = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
                                 Row(Modifier.weight(1f).fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight())
                                     Column(Modifier.width(250.dp).fillMaxHeight(),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+                                        verticalArrangement = Arrangement.spacedBy(if (shortPanel) 2.dp else 12.dp,
+                                            Alignment.CenterVertically)) {
                                         val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
-                                        PlayerLabel(top, vm)
+                                        if (shortPanel) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Box(Modifier.weight(1f)) { PlayerLabel(top, vm, shortLabel = true) }
+                                                Box(Modifier.weight(1f)) { PlayerLabel(top.flip(), vm, shortLabel = true) }
+                                            }
+                                        } else PlayerLabel(top, vm)
                                         GameStatus(vm)
                                         MainActions(vm, { dialog = it }, spacious = false)
                                         BoardLegend(palette)
-                                        PlayerLabel(top.flip(), vm)
+                                        if (!shortPanel) PlayerLabel(top.flip(), vm)
                                     }
                                 }
                             }
@@ -656,14 +663,15 @@ private fun BoardLegend(palette: BoardPalette) {
     }
 }
 @Composable
-private fun PlayerLabel(side: Side, vm: ChessViewModel, captureSpace: Dp? = null, aboveBoard: Boolean = false) {
+private fun PlayerLabel(side: Side, vm: ChessViewModel, captureSpace: Dp? = null, aboveBoard: Boolean = false,
+    shortLabel: Boolean = false) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
     val name = if (computer) "Computer" else if (vm.state.computer) "You" else "${side.label()} player"
     val captured = remember(vm.state.moves, side) { vm.board.capturedBy(side) }
     val captureDescription = "${side.label()} captured: ${captured.joinToString { it.description() }}"
     val label: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(name, style = MaterialTheme.typography.labelMedium)
+        Text(if (shortLabel) side.label() else name, style = MaterialTheme.typography.labelMedium)
         if (captureSpace == null && captured.isNotEmpty()) {
             Row(Modifier.weight(1f).padding(horizontal = 8.dp)
                 .horizontalScroll(rememberScrollState()).testTag("captured-${side.name.lowercase()}")
@@ -674,7 +682,7 @@ private fun PlayerLabel(side: Side, vm: ChessViewModel, captureSpace: Dp? = null
                 }
             }
         } else Spacer(Modifier.weight(1f))
-        Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
+        if (!shortLabel) Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
         }
     }
     if (captureSpace == null || captured.isEmpty()) {
