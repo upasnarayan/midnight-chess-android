@@ -165,7 +165,7 @@ private fun SpacedPortraitContent(
         val elements = measured.sumOf { it.height }
         val edges = if (bottomEdge) 2 else 1
         val padding = edgePadding.roundToPx()
-            .coerceAtMost(((viewport - elements - gapCount * gap) / edges).coerceAtLeast(gap))
+            .coerceAtMost(((viewport - elements - gapCount * gap) / edges).coerceAtLeast(4.dp.roundToPx()))
         val total = maxOf(viewport, elements + gapCount * gap + edges * padding)
         val extra = total - elements - gapCount * gap - edges * padding
         val headerY = padding
