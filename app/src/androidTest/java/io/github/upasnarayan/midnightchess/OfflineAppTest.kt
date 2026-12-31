@@ -37,7 +37,7 @@ class OfflineAppTest {
         if (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty())
             return compose.onNodeWithText(label)
         compose.onNodeWithContentDescription("More options").performClick()
-        return compose.onNodeWithText(label).performScrollTo()
+        return compose.onNode(hasText(short) and hasAnyAncestor(isPopup())).performScrollTo()
     }
 
     @Test fun nativeStockfishWorksWithBundledAssets() = runBlocking {
