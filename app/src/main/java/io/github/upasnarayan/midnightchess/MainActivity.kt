@@ -303,7 +303,7 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
                         GameHeader(showDialog, Modifier.fillMaxWidth(), compact = layout.dense, dense = layout.dense)
                         GameStatus(vm)
                         if (layout.dense) CompactActions(vm, showDialog, showSecondary = layout.allActions)
-                        else MainActions(vm, showDialog, spacious = false)
+                        else MainActions(vm, showDialog, spacious = false, gap = if (rail >= 400.dp) 10.dp else 6.dp)
                         if (layout.legend) BoardLegend(palette)
                     }
                     Box(Modifier.testTag("player-label")) {
@@ -326,7 +326,7 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
                 legend = { if (layout.legend) BoardLegend(palette) },
                 actions = {
                     if (layout.dense) CompactActions(vm, showDialog, showSecondary = layout.allActions)
-                    else MainActions(vm, showDialog, spacious = false)
+                    else MainActions(vm, showDialog, spacious = false, gap = if (side >= 400.dp) 10.dp else 6.dp)
                 },
                 board = { BoardArea(vm, palette, Modifier.size(side), compact = true) })
         }
@@ -716,10 +716,8 @@ private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit, sho
 
 @Composable
 private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacious: Boolean = true,
-    modifier: Modifier = Modifier, onAction: () -> Unit = {}) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val gap = if (maxWidth >= 400.dp) 10.dp else 6.dp
-        Column(Modifier.fillMaxWidth().testTag("main-actions").padding(top = if (spacious) 8.dp else 0.dp,
+    modifier: Modifier = Modifier, onAction: () -> Unit = {}, gap: Dp = 6.dp) {
+        Column(modifier.fillMaxWidth().testTag("main-actions").padding(top = if (spacious) 8.dp else 0.dp,
             bottom = if (spacious) 12.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 DialogAction("Undo", { onAction(); vm.undo() }, enabled = vm.state.moves.isNotEmpty() &&
@@ -731,7 +729,6 @@ private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacio
                     .semantics { contentDescription = "New game" }, compact = true)
             }
             SecondaryActions(vm, showDialog, onAction, gap = gap)
-        }
     }
 }
 

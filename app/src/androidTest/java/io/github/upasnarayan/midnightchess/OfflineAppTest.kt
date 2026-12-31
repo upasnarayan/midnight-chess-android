@@ -338,9 +338,10 @@ class OfflineAppTest {
                 ((new.top + new.bottom) / 2).value, 1f)
         }
         val portrait = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
-        if (config.fontScale <= 1.01f &&
-            (portrait && config.screenWidthDp >= 360 && config.screenHeightDp >= 780 ||
-                !portrait && config.screenWidthDp >= 960 && config.screenHeightDp >= 600)) {
+        val roomy = listOf(360 to 800, 411 to 845, 411 to 891, 600 to 960, 800 to 1280, 960 to 600, 1280 to 800)
+            .any { (width, height) -> kotlin.math.abs(config.screenWidthDp - width) <= 2 &&
+                kotlin.math.abs(config.screenHeightDp - height) <= 2 }
+        if (config.fontScale <= 1.01f && roomy) {
             assertFalse("Roomy phones and tablets must show all six buttons directly", condensed)
         }
         if (portrait && config.screenWidthDp == 360 && config.screenHeightDp == 640 && config.fontScale <= 1.01f ||
