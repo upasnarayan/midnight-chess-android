@@ -442,6 +442,16 @@ class OfflineAppTest {
             }
             assertCapturedRows()
             capturePlayerRows("captured-pieces-small-landscape.png", menu = true)
+            compose.runOnIdle {
+                vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java]
+                vm.setHints(HintSettings(100, 4))
+                vm.suggest()
+            }
+            compose.waitUntil(15000) { vm.hint != null && vm.busy == null }
+            for (label in listOf("Undo", "Suggest", "New"))
+                compose.onNodeWithText(label).assertIsDisplayed()
+            compose.onNodeWithContentDescription("More options").assertIsDisplayed()
+            capturePlayerRows("captured-pieces-small-landscape-suggestion.png", menu = true)
         } finally {
             compose.activityRule.scenario.onActivity {
                 it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -457,7 +467,7 @@ class OfflineAppTest {
         compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
         compose.runOnIdle { vm.undo() }
         compose.onNodeWithTag("captured-white").assertDoesNotExist()
-        compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
+        compose.runOnIdle { vm.newGame(false, true, EngineSettings()); vm.setHints(HintSettings()) }
     }
 
     @Test fun entryButtonsAndBoardFitSmallPortraitAndLandscapeWithoutScrolling() {

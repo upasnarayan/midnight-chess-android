@@ -201,10 +201,13 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
                 Column(Modifier.width(rail).height(side).testTag("left-controls"),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.testTag("opponent-label")) { PlayerLabel(top, vm) }
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    Column(Modifier.weight(1f).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                        GameHeader(showDialog, Modifier.fillMaxWidth(), compact = true)
-                        GameStatus(vm)
+                        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            GameHeader(showDialog, Modifier.fillMaxWidth(), compact = true)
+                            GameStatus(vm)
+                        }
                         CompactActions(vm, showDialog)
                         if (!compact) BoardLegend(palette)
                     }
