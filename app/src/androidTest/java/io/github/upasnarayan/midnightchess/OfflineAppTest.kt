@@ -293,9 +293,9 @@ class OfflineAppTest {
                 Square.E4 to Square.D5, Square.D8 to Square.D5)) {
                 vm.tap(from); vm.tap(to)
             }
-            assertEquals("Captures must not change board size or position", originalBoard,
-                compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
         }
+        assertEquals("Captures must not change board size or position", originalBoard,
+            compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
         fun assertCapturedRows() {
             compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
             compose.onNodeWithContentDescription("Black captured: White pawn").assertIsDisplayed()
