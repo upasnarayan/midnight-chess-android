@@ -641,6 +641,11 @@ class OfflineAppTest {
         dialogNode("Advanced").performScrollTo().performClick()
         val checkbox = compose.onNodeWithContentDescription("Use Elo instead of skill level")
         checkbox.assertIsOff()
+        val skillBounds = compose.onNodeWithText("Skill Level (0 to 20)").getUnclippedBoundsInRoot()
+        val timeBounds = compose.onNodeWithText("Search time (100 to 5000 ms)").getUnclippedBoundsInRoot()
+        val eloBounds = compose.onNodeWithText("UCI_Elo (1320 to 3190)").getUnclippedBoundsInRoot()
+        assertTrue("Advanced controls must show Skill Level, time, then Elo",
+            skillBounds.bottom <= timeBounds.top && timeBounds.bottom <= eloBounds.top)
         compose.onNode(hasSetTextAction() and hasText("Skill Level (0 to 20)")).assertIsEnabled()
         compose.onNodeWithText("UCI_Elo (1320 to 3190)").assertIsNotEnabled()
         checkbox.performScrollTo().performClick()

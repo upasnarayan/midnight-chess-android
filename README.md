@@ -11,6 +11,7 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - Default opponent: Skill Level 0, Elo limiter off, 600 ms per move. New game has
   a native Skill Level slider from 0 to 20 without estimated Elo labels.
 - Advanced controls for native Skill Level, Elo limiting, Elo target, and time.
+  Fields appear in Skill Level, search time, then Elo order.
   Advanced starts in Skill Level mode; checking **Use Elo instead of skill level**
   enables the precise Elo field and disables Skill Level. Existing saved games
   retain their actual settings; changing the slider does not affect training strength.

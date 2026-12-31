@@ -309,7 +309,7 @@ private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifi
             }, modifier = Modifier.weight(1f).testTag("brand-wordmark").semantics { heading() },
                 style = TextStyle(color = colors.onSurface, fontFamily = FontFamily.SansSerif, letterSpacing = (-.7).sp),
                 maxLines = 1, softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 23.sp, stepSize = .5.sp))
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 23.sp, stepSize = .5.sp))
         }
         TextButton(onClick = { showDialog("theme") }) { Text("Theme") }
         TextButton(onClick = { showDialog("about") }) { Text("About") }
@@ -829,6 +829,7 @@ private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
                 if (!it) { skill = "0"; limited = false }
             })
             if (advanced) {
+                NumberField("Skill Level (0 to 20)", skill, { skill = it }, !limited)
                 NumberField("Search time (100 to 5000 ms)", time, { time = it })
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(limited, { limited = it }, modifier = Modifier.semantics {
@@ -837,7 +838,6 @@ private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
                     Text("Use Elo instead of skill level")
                 }
                 NumberField("UCI_Elo (1320 to 3190)", elo, { elo = it }, limited)
-                NumberField("Skill Level (0 to 20)", skill, { skill = it }, !limited)
                 Text("Elo limiting overrides Skill Level. Rating targets are approximate. Search time is not a rating.")
             } else Text("Uses native Stockfish Skill Level with 600 ms per move. Level 0 can still be challenging. Levels are not guaranteed Elo ratings.")
         } else Text("Both players share this device. Online multiplayer is not included.")
