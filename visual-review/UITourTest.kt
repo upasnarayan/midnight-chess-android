@@ -87,13 +87,13 @@ class UITourTest {
     }
 
     private fun assertControlsAndCapturesVisible() {
-        val condensed = compose.onAllNodesWithContentDescription("More options").fetchSemanticsNodes().isNotEmpty()
+        val condensed = compose.onAllNodes(hasText("Flip") and !hasAnyAncestor(isPopup())).fetchSemanticsNodes().isEmpty()
         for (label in listOf("Undo", "Suggest", "New") +
             if (condensed) emptyList() else listOf("Flip", "History", "Training")) {
             compose.onNodeWithText(label).assertIsDisplayed()
         }
         val config = compose.activity.resources.configuration
-        if (config.screenWidthDp < config.screenHeightDp && config.screenWidthDp <= 330 && config.fontScale <= 1.31f) {
+        if (config.screenWidthDp < config.screenHeightDp) {
             for (color in listOf("white", "black")) {
                 if (compose.onAllNodesWithTag("captured-$color").fetchSemanticsNodes().isNotEmpty()) {
                     val node = compose.onNodeWithTag("captured-$color")

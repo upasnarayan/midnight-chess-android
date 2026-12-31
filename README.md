@@ -216,7 +216,7 @@ releases do not trigger uploads. There is no production publication step.
 ### PR visual approval
 
 App changes are proposed in a PR. **Visual release review** exercises three native
-UI tours on each of ten phone/tablet/font configurations. The PR's Checks tab
+UI tours on each of eight phone/tablet/font configurations. The PR's Checks tab
 links to the Actions run; download the `visual-review-<screen-size>` artifacts
 and open `README.html` to inspect full-resolution screenshots and the per-step
 coverage report. Artifacts expire after 30 days. Failures remain in the report.

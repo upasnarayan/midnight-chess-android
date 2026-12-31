@@ -8,7 +8,7 @@ on:
         type: string
         required: false
       screen_set:
-        description: One-screen smoke test or full ten-screen review
+        description: Two-screen smoke test or full eight-screen review
         type: choice
         options: [smoke, all]
         default: all
@@ -71,19 +71,17 @@ jobs:
           python3 - <<'PY'
           import json, os
           profiles = [
-              ("phone-320x568", 320, 568, 320, 1),
-              ("phone-320x568-large-text", 320, 568, 320, 1.3),
-              ("phone-360x640", 360, 640, 320, 1),
+              ("phone-360x640-large-text", 360, 640, 320, 1.3),
               ("phone-360x800", 360, 800, 320, 1),
               ("phone-411x891", 411, 891, 320, 1),
-              ("phone-landscape-large-text", 568, 320, 320, 1.3),
-              ("tablet-600x960", 600, 960, 240, 1),
+              ("phone-landscape-640x360-large-text", 640, 360, 320, 1.3),
+              ("phone-landscape-800x360", 800, 360, 320, 1),
+              ("phone-landscape-891x411", 891, 411, 320, 1),
               ("tablet-800x1280", 800, 1280, 240, 1),
-              ("tablet-landscape-960x600", 960, 600, 240, 1),
               ("tablet-landscape-1280x800", 1280, 800, 240, 1),
           ]
           if os.environ["SCREEN_SET"] == "smoke":
-              profiles = [profiles[0], profiles[5]]
+              profiles = [profiles[0], profiles[-1]]
           elif os.environ["SCREEN_SET"] != "all":
               raise SystemExit("screen_set must be smoke or all")
           matrix = {"include": [dict(zip(("name", "width", "height", "density", "font"), row)) for row in profiles]}

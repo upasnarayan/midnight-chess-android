@@ -30,19 +30,23 @@ native frame-clock tests retain that responsibility.
 
 | Configuration (logical dp) | Text | Density |
 |---|---|---|
-| Phone 320x568 | 100% | 320dpi |
-| Phone 320x568 | 130% | 320dpi |
-| Phone 360x640 | 100% | 320dpi |
+| Short phone 360x640 | 130% | 320dpi |
 | Phone 360x800 | 100% | 320dpi |
 | Phone 411x891 | 100% | 320dpi |
-| Phone landscape 568x320 | 130% | 320dpi |
-| Tablet 600x960 | 100% | 240dpi |
+| Short phone landscape 640x360 | 130% | 320dpi |
+| Normal phone landscape 800x360 | 100% | 320dpi |
+| Tall phone landscape 891x411 | 100% | 320dpi |
 | Tablet 800x1280 | 100% | 240dpi |
-| Tablet landscape 960x600 | 100% | 240dpi |
 | Tablet landscape 1280x800 | 100% | 240dpi |
 
 These are emulator configurations, not physical-device, foldable-posture,
 multi-window, or Play device-compatibility certifications.
+The eight profiles cover three phone shapes in both orientations and one tablet
+in both orientations. Large text is repeated only on the short phone. Smaller
+320x568 layouts, normal-text short phones and 600dp tablets retain lightweight
+native regression coverage without duplicating every visual scenario.
+The two-profile pilot uses the short portrait phone and wide landscape tablet.
+Four parallel jobs complete the full matrix in two batches, excluding queue time.
 
 ## Proposed tour coverage on every configuration
 
