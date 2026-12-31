@@ -30,6 +30,14 @@ def validate(repo, commit, get=api, listing=list_api):
         raise RuntimeError("Release requires an identifiable PR merged into main; direct pushes are not released.")
     pr = merged[0]
     head = pr["head"]["sha"]
+    comparison = get(f"repos/{repo}/compare/{head}...{commit}")
+    changed = comparison.get("files", [])
+    if len(changed) >= 300 or any(
+        entry["filename"].startswith(("app/src/main/", "engine/", "rules/"))
+        or entry["filename"].endswith(".gradle.kts")
+        or entry["filename"] == "gradle.properties" for entry in changed
+    ):
+        raise RuntimeError("Merged app/build sources differ from the recorded PR head. Update and retest the PR before release.")
     runs = get(f"repos/{repo}/actions/workflows/visual-review.yml/runs"
                f"?event=pull_request&head_sha={head}&status=success&per_page=30")["workflow_runs"]
     verified = None
