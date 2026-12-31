@@ -2,7 +2,9 @@
 
 Native, offline chess built with Kotlin, Jetpack Compose, and Stockfish 19 Lite.
 This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
-64-bit ARM phones and x86-64 emulators are supported.
+32-bit and 64-bit ARM phones, plus x86-64 emulators, are supported.
+The ARMv7 build covers 32-bit Android installations such as the Galaxy J6,
+even when the physical processor itself supports 64-bit instructions.
 
 ## Features
 
@@ -171,6 +173,11 @@ GitHub Actions runs JVM tests, lint, both ABI builds, and emulator tests.
 The build artifact contains a debug-signed APK for device testing, an **unsigned**
 release AAB, and reports. The debug APK is not a production Play Store release.
 No production signing credentials are present in this repository.
+CI verifies that both APK and AAB include `armeabi-v7a`, `arm64-v8a`, and
+`x86_64` engine libraries, with the correct ELF class/machine, one embedded
+Lite model per ABI, and appropriate native loading alignment. Emulator tests
+run on x86-64; ARMv7 runtime behavior must also be checked on a physical
+32-bit ARM Android device before treating that configuration as validated.
 
 ## Google Play
 
