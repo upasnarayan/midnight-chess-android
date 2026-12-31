@@ -119,13 +119,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          VISUAL_PROFILE: ${{ toJSON(matrix) }}
         with:
           api-level: 35
           arch: x86_64
           profile: pixel_2
           disable-animations: false
           script: |
-            python3 review-tools/visual-review/record.py --source app-source --output visual-evidence/${{ matrix.name }} --profile '${{ toJSON(matrix) }}' --commit '${{ needs.prepare.outputs.source_sha }}' --harness '${{ github.workflow_sha }}'
+            python3 review-tools/visual-review/record.py --source app-source --output visual-evidence/${{ matrix.name }} --profile "$VISUAL_PROFILE" --commit '${{ needs.prepare.outputs.source_sha }}' --harness '${{ github.workflow_sha }}'
       - name: Upload GIFs, original MP4s, stills, and coverage
         if: always()
         uses: actions/upload-artifact@v4
