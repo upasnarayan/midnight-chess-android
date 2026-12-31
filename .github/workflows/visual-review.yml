@@ -127,14 +127,11 @@ jobs:
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
       - name: Build exact app source with the isolated tour harness
         working-directory: app-source
-        env:
-          VISUAL_APK_DIRECTORY: ${{ github.workspace }}/visual-apks
         run: |
           cp ../review-tools/visual-review/UITourTest.kt app/src/androidTest/java/io/github/upasnarayan/midnightchess/UITourTest.kt
           mkdir -p app/src/androidTest/assets
           cp ../review-tools/visual-review/max-captures.txt app/src/androidTest/assets/max-captures.txt
-          ./gradlew --project-dir "$PWD" -I ../review-tools/visual-review/export-apks.init.gradle :app:exportVisualReviewApks -Pandroid.injected.build.abi=x86_64 --stacktrace
-          find "$VISUAL_APK_DIRECTORY" -type f -name '*.apk' -print
+          ./gradlew --project-dir "$PWD" assembleDebug assembleDebugAndroidTest --stacktrace
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -149,7 +146,8 @@ jobs:
           profile: pixel_2
           disable-animations: false
           script: |
-            python3 review-tools/visual-review/record.py --apk-directory visual-apks --output visual-evidence/${{ matrix.name }} --profile "$VISUAL_PROFILE" --commit '${{ needs.prepare.outputs.source_sha }}' --harness '${{ github.workflow_sha }}'
+            ./app-source/gradlew --project-dir app-source installDebug installDebugAndroidTest --stacktrace
+            python3 review-tools/visual-review/record.py --output visual-evidence/${{ matrix.name }} --profile "$VISUAL_PROFILE" --commit '${{ needs.prepare.outputs.source_sha }}' --harness '${{ github.workflow_sha }}'
       - name: Upload GIFs, original MP4s, stills, and coverage
         if: always()
         uses: actions/upload-artifact@v4

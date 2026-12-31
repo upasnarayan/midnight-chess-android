@@ -27,7 +27,6 @@ def adb(*args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--apk-directory", type=pathlib.Path, required=True)
     parser.add_argument("--output", type=pathlib.Path, required=True)
     parser.add_argument("--profile", type=json.loads, required=True)
     parser.add_argument("--commit", required=True)
@@ -62,18 +61,9 @@ def main():
         adb("shell", "wm", "density", str(profile["density"]))
         adb("shell", "settings", "put", "system", "font_scale", str(profile["font"]))
         adb("shell", "settings", "put", "global", "animator_duration_scale", "1")
-        apk_root = args.apk_directory
         for application_id in (PACKAGE, f"{PACKAGE}.test"):
-            candidates = []
-            for metadata_path in apk_root.rglob("output-metadata.json"):
-                metadata = json.loads(metadata_path.read_text())
-                if metadata.get("applicationId") == application_id:
-                    candidates += [metadata_path.parent / element["outputFile"] for element in metadata["elements"]]
-            if len(candidates) != 1 or not candidates[0].is_file():
-                inventory = "\n".join(str(path) for path in apk_root.rglob("*") if path.is_file())
-                raise RuntimeError(f"Expected one built APK for {application_id}, found {candidates}.\n{inventory}")
-            apk = candidates[0]
-            adb("install", "-r", "-t", str(apk))
+            if not adb("shell", "pm", "path", application_id).startswith("package:"):
+                raise RuntimeError(f"Gradle did not install {application_id}")
         adb("shell", "mkdir", "-p", "/sdcard/Download/visual-review")
         scale = min(1, 1920 / max(width, height))
         record_width = max(2, round(width * scale / 2) * 2)
