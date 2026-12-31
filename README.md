@@ -239,10 +239,10 @@ releases do not trigger uploads. There is no production publication step.
 
 ### PR visual approval
 
-App changes are proposed in a PR. **Visual release review** records three native
-UI tours on each of ten phone/tablet/font configurations. The PR's Checks tab
+App changes are proposed in a PR. **Visual release review** exercises three native
+UI tours on each of eight phone/tablet/font configurations. The PR's Checks tab
 links to the Actions run; download the `visual-review-<screen-size>` artifacts
-and open `README.html` to inspect GIFs, original MP4s, stills, and the per-step
+and open `README.html` to inspect full-resolution screenshots and the per-step
 coverage report. Artifacts expire after 30 days. Failures remain in the report.
 The scope is all primary features on the listed configurations, not exhaustive
 coverage of every chess position, device, accessibility service, or failure mode.
@@ -253,12 +253,12 @@ request and the **Visual review complete** status check. If another reviewer is
 available, require an approving review with stale approvals dismissed on changes.
 GitHub does not allow authors to approve their own PRs. For a sole-maintainer
 PR authored by your account, review the evidence and leave the exact comment
-`GIFs approved: <PR-head-SHA>` instead; the evidence comment supplies that text.
+`Screenshots approved: <PR-head-SHA>` instead; the evidence comment supplies that text.
 Do not require an impossible self-review in branch rules. The release guard
 accepts either an authorized approving review or that explicit approval comment,
 only for the exact tested head and after the visual run completed.
 It refuses direct pushes, missing full-matrix evidence, and stale approvals.
-The workflow supplies evidence; only the reviewer decides whether the GIFs look
+The workflow supplies evidence; only the reviewer decides whether the screenshots look
 acceptable. A two-screen smoke run does not pass the PR's full-review check.
 
 Once an approved app PR is merged, **Release approved app version** creates a
@@ -272,7 +272,10 @@ publishing remains out of scope and needs its own protected approval policy.
 
 The recording harness lives outside app sources and is injected only into the
 instrumentation-test APK. The manifest identifies both the exact app commit and
-the separate harness commit. Screen recordings never contain signing secrets.
+the separate harness commit. Screenshots never contain signing secrets.
+No GIFs or videos are generated. Download the combined `visual-review-html-bundle`,
+unzip it, and open `index.html`. PNGs are kept at original resolution and stored
+once, with additional checkpoints for loading, open dialogs and final boards.
 
 ### Internal-test upload mechanics
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail closed unless a merged app PR has exact-commit GIF evidence and approval."""
+"""Fail closed unless a merged app PR has exact-commit screenshot evidence and approval."""
 import datetime
 import json
 import os
@@ -69,11 +69,11 @@ def validate(repo, commit, get=api, listing=list_api):
                  and timestamp(review["submitted_at"]) >= ready and authorized(review["user"]["login"])]
     comments = listing(f"repos/{repo}/issues/{pr['number']}/comments?per_page=100")
     owner_approval = any(
-        comment["body"].strip() == f"GIFs approved: {head}"
+        comment["body"].strip() == f"Screenshots approved: {head}"
         and comment["user"]["type"] == "User" and timestamp(comment["created_at"]) >= ready
         and authorized(comment["user"]["login"]) for comment in comments)
     if not approvals and not owner_approval:
-        raise RuntimeError(f"GIF approval is missing. After reviewing evidence, approve the PR or comment: GIFs approved: {head}")
+        raise RuntimeError(f"Screenshot approval is missing. After reviewing evidence, approve the PR or comment: Screenshots approved: {head}")
     return {"pullRequest": pr["number"], "head": head, "visualRun": verified["id"]}
 
 

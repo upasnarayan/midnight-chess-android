@@ -44,12 +44,12 @@ def build(downloads, output, profiles, commit):
         "<style>body{font:17px system-ui;max-width:1000px;margin:auto;padding:24px;background:#141817;color:#edf0e9;overflow-wrap:anywhere}"
         "a{color:#c5e99a}ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;padding:0}"
         "li{list-style:none;padding:20px;border:1px solid #63775e;border-radius:8px;line-height:1.6}</style>"
-        f"<h1>Visual review recordings</h1><p>Assertions: <strong>{summary['status']}</strong>."
+        f"<h1>Visual review screenshots</h1><p>Assertions: <strong>{summary['status']}</strong>."
         " This is not visual approval.</p>"
         f"<p>App commit: {html.escape(commit)}</p>"
-        "<p>Choose a screen size. Each gallery embeds its GIFs and labeled checkpoint images, "
-        "so it opens locally without internet. Original MP4s remain separate files in the same folder.</p>"
-        "<p>These are real emulator recordings, not an automatic pixel-diff baseline. "
+        "<p>Choose a screen size. Each gallery links to full-resolution labeled screenshots, stored once "
+        "in the same download. Unzip the whole folder and open this file; no internet is required. No GIFs or videos.</p>"
+        "<p>These are real emulator screenshots, not an automatic pixel-diff baseline. "
         "Review the coverage and failures before approving the PR.</p><ul>" + "".join(rows) + "</ul>")
     return summary
 
