@@ -45,13 +45,13 @@ class OfflineAppTest {
         compose.onNodeWithText("Start game").performScrollTo().performClick()
         compose.onNodeWithContentDescription("e2, White pawn").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("e4, empty, legal destination").assertIsDisplayed().performClick()
-        compose.onNodeWithContentDescription("e4, White pawn").assertExists()
+        compose.onNodeWithContentDescription("e4, White pawn", substring = true).assertExists()
         compose.onNodeWithText("New game").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Close Start a new game").performClick()
-        compose.onNodeWithContentDescription("e4, White pawn").assertExists()
+        compose.onNodeWithContentDescription("e4, White pawn", substring = true).assertExists()
         compose.activityRule.scenario.recreate()
         compose.waitUntil(10000) {
-            compose.onAllNodesWithContentDescription("e4, White pawn").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("e4, White pawn", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -154,6 +154,12 @@ class OfflineAppTest {
         val height = board.bottom - board.top
         assertTrue("Board must stay square", kotlin.math.abs(width.value - height.value) <= .75f)
         val config = compose.activity.resources.configuration
+        if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
+            val boardArea = compose.onNodeWithTag("board-area").getUnclippedBoundsInRoot()
+            val actions = compose.onNodeWithText("New game").getUnclippedBoundsInRoot()
+            assertTrue("Portrait actions must follow the board without a stretched blank gap",
+                actions.top - boardArea.bottom < 64.dp)
+        }
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
     }
@@ -489,6 +495,60 @@ class OfflineAppTest {
             }
         }
         compose.runOnIdle { vm.setTheme("#c5e99a") }
+    }
+
+    @Test fun pgnSharingProvidesAReadableFileWithTemporaryReadPermission() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val pgn = "[Event \"Midnight Chess\"]\n\n1. e4 e5 *\n"
+        val intent = pgnShareIntent(context, pgn)
+        assertEquals("application/x-chess-pgn", intent.type)
+        assertTrue(intent.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        @Suppress("DEPRECATION")
+        val uri = intent.getParcelableExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM)
+        assertNotNull(uri)
+        assertEquals(uri, intent.clipData!!.getItemAt(0).uri)
+        assertEquals("content", uri!!.scheme)
+        val actual = checkNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { it.readText() }
+        assertEquals(pgn, actual)
+    }
+
+    @Test fun unconfirmedGameAndSuggestionChoicesSurviveActivityRecreation() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
+        compose.onNodeWithText("New game").performClick()
+        dialogNode("Computer").performClick()
+        dialogNode("Black").performClick()
+        dialogNode("Advanced").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Search time (100 to 5000 ms)")).performScrollTo().performTextReplacement("750")
+        compose.activityRule.scenario.recreate()
+        dialogNode("Computer").assertIsSelected()
+        dialogNode("Black").assertIsSelected()
+        dialogNode("Advanced").assertIsSelected()
+        compose.onNode(hasSetTextAction() and hasText("Search time (100 to 5000 ms)")).assertTextContains("750")
+        dialogNode("Start game").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertTrue(vm.state.computer)
+            assertFalse(vm.state.humanWhite)
+            assertEquals(750, vm.state.engine.time)
+            vm.newGame(false, true, EngineSettings())
+        }
+        compose.onNodeWithText("Training").performClick()
+        dialogNode("Suggestion settings").performClick()
+        dialogNode("Advanced").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Search time (100 to 5000 ms)")).performTextReplacement("220")
+        compose.onNode(hasSetTextAction() and hasText("Depth limit (1 to 64 plies)")).performTextReplacement("6")
+        compose.activityRule.scenario.recreate()
+        dialogNode("Advanced").assertIsSelected()
+        compose.onNode(hasSetTextAction() and hasText("Search time (100 to 5000 ms)")).assertTextContains("220")
+        compose.onNode(hasSetTextAction() and hasText("Depth limit (1 to 64 plies)")).assertTextContains("6")
+        dialogNode("Apply settings").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(HintSettings(220, 6), vm.state.hints)
+            vm.setHints(HintSettings())
+        }
+        compose.onNodeWithContentDescription("Close Training tools").performClick()
     }
 }
 

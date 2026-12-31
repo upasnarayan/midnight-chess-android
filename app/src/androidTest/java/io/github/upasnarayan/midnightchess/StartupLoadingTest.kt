@@ -4,9 +4,6 @@ import android.app.Application
 import android.provider.Settings
 import android.os.SystemClock
 import android.graphics.Bitmap
-import android.content.ContentValues
-import android.provider.MediaStore
-import java.io.OutputStream
 import androidx.test.filters.SdkSuppress
 import org.json.JSONArray
 import org.json.JSONObject
@@ -56,21 +53,8 @@ class StartupLoadingTest {
         return vm
     }
 
-    private fun saveArtifact(name: String, mime: String, write: (OutputStream) -> Unit) {
-        val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/midnight-startup-validation/")
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }
-        val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
-        checkNotNull(resolver.openOutputStream(uri)).use(write)
-        check(resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)
-    }
-
     private fun saveEvidence(name: String, bitmap: Bitmap) {
-        saveArtifact(name, "image/png") { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        saveValidationArtifact(name, "image/png") { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
     private fun assertRingChangesWithRealFrameClock(prefix: String) {
@@ -113,7 +97,7 @@ class StartupLoadingTest {
             .put("device", android.os.Build.MODEL).put("sdk", android.os.Build.VERSION.SDK_INT)
             .put("injectedMotionScale", false).put("changedRingPixels", changed)
             .put("totalRingPixels", first.width * first.height).put("frames", captures)
-        saveArtifact("$prefix-report.json", "application/json") { it.write(report.toString(2).toByteArray()) }
+        saveValidationArtifact("$prefix-report.json", "application/json") { it.write(report.toString(2).toByteArray()) }
     }
 
     @Test fun startupAnimatesWhileBackgroundRestoreWaitsThenOpensTheRestoredGame() {
@@ -127,7 +111,7 @@ class StartupLoadingTest {
             gate.complete(SavedState(computer = false, moves = listOf("e2e4")))
             compose.waitUntil(10000) { vm.loaded }
             compose.onNodeWithTag("game-screen").assertIsDisplayed()
-            compose.onNodeWithContentDescription("e4, White pawn").assertExists()
+            compose.onNodeWithContentDescription("e4, White pawn", substring = true).assertExists()
             compose.onNodeWithTag("loading-spinner", useUnmergedTree = true).assertDoesNotExist()
         } finally { gate.complete(SavedState(computer = false)) }
     }

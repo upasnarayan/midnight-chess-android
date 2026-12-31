@@ -2,6 +2,8 @@ package io.github.upasnarayan.midnightchess
 
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Square
+import com.github.bhlangonijr.chesslib.Board
+import com.github.bhlangonijr.chesslib.move.Move
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -100,6 +102,33 @@ class GameTest {
         assertEquals(PieceMotion(Square.A8, Square.B7, Piece.WHITE_QUEEN), unpromoted.motions.single())
         assertEquals(Piece.BLACK_ROOK, unpromoted.pieces[Square.A8])
         assertEquals(Piece.WHITE_PAWN, unpromoted.pieces[Square.B7])
+    }
+
+    @Test fun playableMinorPieceEndingsMustNotEndBeforePossibleCheckmate() {
+        for (fen in listOf(
+            "8/8/8/8/1n6/8/B7/K1k5 b - - 2 1",
+            "8/8/8/8/1n6/1k6/8/KN6 b - - 0 1"
+        )) {
+            val board = Board().apply { loadFromFen(fen) }
+            assertFalse(board.hasInsufficientMaterial)
+            assertFalse(board.drawn)
+            assertFalse(board.finished)
+            assertEquals("Black to move", board.status())
+            assertTrue(board.doMove(Move("b4c2", board.sideToMove), true))
+            assertTrue(board.finished)
+            assertEquals("Black wins · Checkmate", board.status())
+        }
+        for (fen in listOf(
+            "7k/8/6K1/8/8/8/8/8 w - - 0 1",
+            "7k/8/6K1/8/8/8/8/2B5 w - - 0 1",
+            "7k/8/6K1/8/8/8/8/2N5 w - - 0 1",
+            "7k/8/6K1/8/8/8/3b4/2B5 w - - 0 1"
+        )) {
+            val board = Board().apply { loadFromFen(fen) }
+            assertTrue(fen, board.hasInsufficientMaterial)
+            assertTrue(board.drawn)
+            assertTrue(board.finished)
+        }
     }
 }
 

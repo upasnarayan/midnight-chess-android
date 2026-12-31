@@ -16,8 +16,12 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   undo. Castling moves the rook too; promotion changes the piece at the end.
   Computer-game undo reverses both plies in order. Android's disabled-animation
   setting skips movement. Flip, resize, reset, new game, and restored saves do
-  not animate old moves; interrupted movement cannot change the actual game.
+  not replay old moves; interrupted movement cannot change the actual game.
+  Board flip rotates the board over 480 ms with the pieces kept upright.
 - Saved games, themes, and settings stay on the device.
+- New game and suggestion dialog edits survive screen rotation. PGN sharing
+  sends a real `.pgn` file with temporary read permission, not text mislabeled
+  as a file. Suggested moves use SAN, including promotion choices.
 - Six theme presets and custom RGB sliders. Trails, suggestions, selection,
   and legend adjust together. Dark accents are lightened for readable text.
 - Full-strength suggestions with separate Default/Advanced time and depth.
@@ -25,6 +29,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - Reset to before the latest significant mistake, with confirmation before
   discarding moves. Full-strength analysis uses 300 ms/depth 18 per search,
   with a threshold of 100 centipawns. Mate distance changes alone are ignored.
+  If no significant mistake is found, a result dialog explains that the game
+  was left unchanged instead of silently returning to the normal turn status.
 - Visible top-right close controls on every settings/game dialog.
 - Dialog action labels are centered, paired controls share equal dimensions,
   and standalone actions span the content width with consistent padding.
@@ -33,6 +39,7 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   in the header. Landscape places the action panel beside the board.
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
+  In portrait, controls follow the board without a stretched blank gap.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Suggestion and selection borders stay inset inside their squares, including
   when the board is flipped. Theme presets and the footer stay visible, with
@@ -70,6 +77,15 @@ finish its current bounded calculation before the next task can start.
 Elo targets are approximate. Even the lowest Stockfish setting can be difficult.
 Suggestions and mistake rewinds are finite analyses, not guaranteed winning moves.
 Games end automatically on threefold repetition and the fifty-move rule.
+Insufficient-material detection matches the web version: bare kings, a single
+minor piece against a bare king, or bishops only on the same square color.
+Knight-versus-knight and bishop-versus-knight endings remain playable.
+
+The Android interface does not currently show the website's captured-piece row.
+It also reuses a native engine rather than recreating web workers, so cancelling
+an analysis can leave its bounded native calculation finishing before the next
+search starts. These are known platform differences, not claims of complete UI
+or timing parity.
 
 ## Try on your phone
 

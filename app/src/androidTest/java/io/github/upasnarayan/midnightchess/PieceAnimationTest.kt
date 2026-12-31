@@ -15,7 +15,11 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.json.JSONArray
+import org.json.JSONObject
+import androidx.test.filters.SdkSuppress
 
+@SdkSuppress(minSdkVersion = 29)
 class PieceAnimationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private var originalScale: String? = null
@@ -72,15 +76,27 @@ class PieceAnimationTest {
         return if (count > 20) total.toFloat() / count else null
     }
 
-    private fun assertPawnVisibleBetweenSquares(vm: ChessViewModel, from: Rect, to: Rect) {
+    private fun assertPawnVisibleBetweenSquares(vm: ChessViewModel, from: Rect, to: Rect, direction: String) {
         var observed = false
-        repeat(6) {
+        val samples = JSONArray()
+        val images = mutableListOf<Bitmap>()
+        val start = SystemClock.elapsedRealtime()
+        repeat(6) { index ->
             SystemClock.sleep(40)
             val screenshot = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            images += screenshot
             val center = whitePawnCenter(screenshot, from, to)
+            samples.put(JSONObject().put("frame", index).put("elapsedMs", SystemClock.elapsedRealtime() - start)
+                .put("whitePieceCenterY", center).put("motionId", vm.boardMotion?.id)
+                .put("fromCenterY", from.center.y).put("toCenterY", to.center.y)
+                .put("nativeMotionEnabled", ValueAnimator.areAnimatorsEnabled()))
             if (center != null && center > minOf(from.center.y, to.center.y) + 10 &&
                 center < maxOf(from.center.y, to.center.y) - 10) observed = true
         }
+        images.forEachIndexed { index, image ->
+            saveValidationArtifact("piece-$direction-$index.png", "image/png") { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        saveValidationArtifact("piece-$direction-report.json", "application/json") { it.write(samples.toString(2).toByteArray()) }
         assertTrue("Actual rendered piece must pass between its source and destination, not jump", observed)
         compose.waitUntil(10000) { vm.boardMotion == null }
     }
@@ -92,12 +108,12 @@ class PieceAnimationTest {
         val to = compose.onNodeWithTag("square-e4").fetchSemanticsNode().boundsInRoot
         compose.activityRule.scenario.onActivity { vm.tap(Square.E2); vm.tap(Square.E4) }
         assertEquals(listOf("e2e4"), vm.state.moves)
-        assertPawnVisibleBetweenSquares(vm, from, to)
-        compose.onNodeWithContentDescription("e4, White pawn").assertExists()
+        assertPawnVisibleBetweenSquares(vm, from, to, "forward")
+        compose.onNodeWithContentDescription("e4, White pawn", substring = true).assertExists()
         assertEquals(board, compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
         compose.activityRule.scenario.onActivity { vm.undo() }
         assertTrue(vm.state.moves.isEmpty())
-        assertPawnVisibleBetweenSquares(vm, to, from)
+        assertPawnVisibleBetweenSquares(vm, to, from, "undo")
         compose.onNodeWithContentDescription("e2, White pawn").assertExists()
         assertEquals(board, compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
     }
@@ -108,7 +124,7 @@ class PieceAnimationTest {
         SystemClock.sleep(50)
         compose.activityRule.scenario.onActivity { vm.flip() }
         compose.waitUntil(10000) { vm.boardMotion == null }
-        compose.onNodeWithContentDescription("e4, White pawn").assertExists()
+        compose.onNodeWithContentDescription("e4, White pawn", substring = true).assertExists()
         compose.onNodeWithTag("moving-piece-e2-e4", useUnmergedTree = true).assertDoesNotExist()
         compose.activityRule.scenario.onActivity {
             vm.newGame(false, true, EngineSettings())
@@ -123,7 +139,63 @@ class PieceAnimationTest {
         compose.waitUntil(10000) { !ValueAnimator.areAnimatorsEnabled() }
         compose.activityRule.scenario.onActivity { vm.tap(Square.E2); vm.tap(Square.E4) }
         compose.waitUntil(10000) { vm.boardMotion == null }
-        compose.onNodeWithContentDescription("e4, White pawn").assertExists()
+        compose.onNodeWithContentDescription("e4, White pawn", substring = true).assertExists()
         compose.onNodeWithTag("moving-piece-e2-e4", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun resetWithNoQualifyingMistakeShowsAVisibleResultAndKeepsTheGame() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferred = kotlinx.coroutines.runBlocking {
+            Stockfish(context).search(emptyList(), EngineSettings(20, false, 1320, 300), 18).move
+        }
+        lateinit var vm: ChessViewModel
+        compose.activityRule.scenario.onActivity { activity ->
+            vm = ChessViewModel(activity.application) { SavedState(computer = false, moves = listOf(preferred)) }
+            activity.setContent { MidnightApp(vm) }
+        }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.onNodeWithText("Training").performClick()
+        compose.onNode(hasText("Reset to last good move") and hasAnyAncestor(isDialog())).performClick()
+        compose.waitUntil(15000) { vm.busy == null }
+        compose.onNodeWithText("Reset analysis").assertIsDisplayed()
+        compose.onNodeWithText("No significant mistake found at this search depth. Your game has not changed.").assertIsDisplayed()
+        assertEquals(listOf(preferred), vm.state.moves)
+        compose.onNodeWithContentDescription("Close Reset analysis").performClick()
+    }
+
+    @Test fun flipAnimatesWithinTheSameBoardFrameAndReducedMotionSkipsIt() {
+        val vm = localGame()
+        val before = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        compose.activityRule.scenario.onActivity { vm.flip() }
+        SystemClock.sleep(100)
+        val middle = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        compose.waitUntil(10000) { vm.boardFlipMotion == null }
+        val after = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        assertTrue(vm.state.flipped)
+        assertFalse("The flip must show an intermediate rotated frame", middle.sameAs(before) || middle.sameAs(after))
+        assertTrue(vm.state.moves.isEmpty())
+        setMotion(0f)
+        compose.waitUntil(10000) { !ValueAnimator.areAnimatorsEnabled() }
+        compose.activityRule.scenario.onActivity { vm.flip() }
+        compose.waitUntil(10000) { vm.boardFlipMotion == null }
+        assertFalse(vm.state.flipped)
+    }
+
+    @Test fun selectingAPieceOrEmptySquareDoesNotSilentlyCancelAnalysis() {
+        val vm = localGame()
+        compose.activityRule.scenario.onActivity {
+            vm.setHints(HintSettings(1000, 64))
+            vm.suggest()
+            val search = vm.busy
+            assertNotNull(search)
+            vm.tap(Square.A3)
+            assertEquals(search, vm.busy)
+            vm.tap(Square.E2)
+            assertEquals(Square.E2, vm.selected)
+            assertEquals(search, vm.busy)
+            assertTrue(vm.state.moves.isEmpty())
+            vm.cancel()
+            vm.setHints(HintSettings())
+        }
     }
 }

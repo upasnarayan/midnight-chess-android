@@ -3,6 +3,8 @@ package io.github.upasnarayan.midnightchess
 import com.github.bhlangonijr.chesslib.Board
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Side
+import com.github.bhlangonijr.chesslib.Square
+import com.github.bhlangonijr.chesslib.PieceType
 import com.github.bhlangonijr.chesslib.move.Move
 import com.github.bhlangonijr.chesslib.move.MoveList
 import kotlinx.serialization.Serializable
@@ -60,13 +62,23 @@ fun sanHistory(moves: List<String>): List<String> {
     return list.toSanArray().toList()
 }
 
-val Board.finished: Boolean get() = isMated || isDraw
+val Board.hasInsufficientMaterial: Boolean get() {
+    val material = (0..63).map { Square.squareAt(it) to getPiece(Square.squareAt(it)) }
+        .filter { (_, piece) -> piece != Piece.NONE && piece.pieceType != PieceType.KING }
+    if (material.isEmpty()) return true
+    val minor = setOf(PieceType.BISHOP, PieceType.KNIGHT)
+    if (material.size == 1) return material.single().second.pieceType in minor
+    return material.all { it.second.pieceType == PieceType.BISHOP } &&
+        material.map { (square, _) -> (square.ordinal / 8 + square.ordinal % 8) % 2 }.distinct().size == 1
+}
+val Board.drawn: Boolean get() = isStaleMate || isRepetition || hasInsufficientMaterial || halfMoveCounter >= 100
+val Board.finished: Boolean get() = isMated || drawn
 fun Side.label() = if (this == Side.WHITE) "White" else "Black"
 fun Board.status(): String = when {
     isMated -> "${sideToMove.flip().label()} wins · Checkmate"
     isStaleMate -> "Draw by stalemate"
     isRepetition -> "Draw by repetition"
-    isInsufficientMaterial -> "Draw by insufficient material"
+    hasInsufficientMaterial -> "Draw by insufficient material"
     halfMoveCounter >= 100 -> "Draw by fifty-move rule"
     isKingAttacked -> "${sideToMove.label()} to move · Check"
     else -> "${sideToMove.label()} to move"

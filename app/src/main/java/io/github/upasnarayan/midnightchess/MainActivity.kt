@@ -56,10 +56,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import android.view.animation.PathInterpolator
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
+import java.io.IOException
+import android.content.ActivityNotFoundException
+import kotlinx.coroutines.launch
 import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -119,6 +123,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
         outline = palette.accent, outlineVariant = Color(0xffadb4af), surfaceTint = palette.accent)
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     MaterialTheme(colorScheme = scheme) {
         Surface(Modifier.fillMaxSize()) {
             if (!vm.loaded) {
@@ -141,7 +146,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                         GameStatus(vm)
                                     }
-                                    MainActions(vm, { dialog = it })
+                                    MainActions(vm, { dialog = it }, spacious = false)
                                     BoardLegend(palette)
                                 }
                             }
@@ -150,7 +155,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                             Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 GameStatus(vm)
-                                FittedBoard(vm, palette, Modifier.weight(1f).fillMaxWidth(), compact)
+                                FittedBoard(vm, palette, Modifier.weight(1f, fill = false).fillMaxWidth(), compact)
                                 if (compact) BoardLegend(palette)
                                 MainActions(vm, { dialog = it })
                             }
@@ -169,10 +174,19 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 }
                 "history" -> AppDialog("Move history", { dialog = null }) {
                     MoveHistory(vm) {
-                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                            type = "application/x-chess-pgn"
-                            putExtra(Intent.EXTRA_TEXT, vm.pgn())
-                        }, "Share game"))
+                        val pgn = vm.pgn()
+                        scope.launch {
+                            try {
+                                val intent = pgnShareIntent(context, pgn)
+                                context.startActivity(Intent.createChooser(intent, "Share game"))
+                            } catch (failure: IOException) {
+                                vm.reportSharingError(failure)
+                            } catch (failure: ActivityNotFoundException) {
+                                vm.reportSharingError(failure)
+                            } catch (failure: IllegalArgumentException) {
+                                vm.reportSharingError(failure)
+                            }
+                        }
                     }
                 }
                 "hints" -> HintDialog(vm, onClose = { dialog = "training" })
@@ -205,6 +219,9 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                     Text("Later moves and the saved game will be replaced. Share the PGN first if you want to keep them.")
                     DialogAction("Reset position", onClick = vm::confirmReset)
                 }
+            }
+            vm.resetOutcome?.takeIf { dialog == null }?.let { result ->
+                AppDialog("Reset analysis", vm::dismissResetOutcome) { Text(result) }
             }
         }
     }
@@ -299,7 +316,8 @@ private fun GameStatus(vm: ChessViewModel) {
             Text(vm.busy ?: board.status(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.titleSmall, maxLines = 2)
             vm.hint?.takeIf { vm.busy == null }?.let { hint ->
-                Text("Suggested: ${hint.take(2)} to ${hint.substring(2, 4)}",
+                val san = remember(vm.state.moves, hint) { sanHistory(vm.state.moves + hint).last() }
+                Text("Suggested: $san",
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -308,8 +326,9 @@ private fun GameStatus(vm: ChessViewModel) {
 }
 
 @Composable
-private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacious: Boolean = true) {
+    Column(Modifier.fillMaxWidth().padding(top = if (spacious) 8.dp else 0.dp,
+        bottom = if (spacious) 12.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DialogAction("New game", { showDialog("new") }, modifier = Modifier.weight(1f).fillMaxHeight(), compact = true)
             DialogAction("Suggest move", vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
@@ -332,6 +351,15 @@ private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
 fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Modifier, compact: Boolean = false) {
     val animationsEnabled = rememberSystemAnimationsEnabled()
     val motion = vm.boardMotion
+    val flipMotion = vm.boardFlipMotion
+    var flipProgress by remember(flipMotion) { mutableFloatStateOf(if (flipMotion == null) 1f else 0f) }
+    val flipping = animationsEnabled && flipMotion != null
+    val boardAngle = if (flipping) 180f * (1f - flipProgress) else 0f
+    LaunchedEffect(flipMotion, animationsEnabled) {
+        val id = flipMotion ?: return@LaunchedEffect
+        if (animationsEnabled) animatePieceMovement { flipProgress = it }
+        vm.finishBoardFlip(id)
+    }
     var animationFrame by remember(motion?.id) { mutableStateOf(motion?.frames?.firstOrNull()) }
     var movement by remember(motion?.id) { mutableFloatStateOf(0f) }
     var boardPixels by remember { mutableStateOf(IntSize.Zero) }
@@ -349,7 +377,10 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
         vm.finishBoardMotion(transition.id)
     }
     DisposableEffect(vm) {
-        onDispose { vm.boardMotion?.let { vm.finishBoardMotion(it.id) } }
+        onDispose {
+            vm.boardMotion?.let { vm.finishBoardMotion(it.id) }
+            vm.boardFlipMotion?.let { vm.finishBoardFlip(it) }
+        }
     }
     val board = remember(vm.state.moves) { vm.board }
     val finished = remember(board) { board.finished }
@@ -360,13 +391,15 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     val legal = remember(vm.state.moves, vm.selected) { board.legalMoves().filter { it.from == vm.selected }.map { it.to }.toSet() }
     val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
     val coordinateSize = 14.dp * LocalDensity.current.fontScale
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.testTag("board-area"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!compact) PlayerLabel(top, vm)
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard")
             .background(palette.panel).border(2.dp, palette.panel).padding(2.dp).clipToBounds()
+            .graphicsLayer { rotationZ = boardAngle }
             .onSizeChanged { size ->
                 if (boardPixels != IntSize.Zero && boardPixels != size) {
                     vm.boardMotion?.let { vm.finishBoardMotion(it.id) }
+                    vm.boardFlipMotion?.let { vm.finishBoardFlip(it) }
                 }
                 boardPixels = size
             }) {
@@ -396,14 +429,15 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                         }
                         Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().background(base).testTag("square-$name")
                             .semantics(mergeDescendants = true) {
-                                contentDescription = "$name, ${piece.description()}${if (square in legal) ", legal destination" else ""}${if (isHint) ", suggested move" else ""}"
+                                contentDescription = "$name, ${piece.description()}${if (square in legal) ", legal destination" else ""}${if (isHint) ", suggested move" else ""}" +
+                                    if (trail != null) ", ${if (isWhiteTrail) "White" else "Black"}'s last move ${trail.take(2)} to ${trail.substring(2, 4)}" else ""
                                 selected = vm.selected == square
                                 role = Role.Button
                             }
-                            .clickable(enabled = !finished && !computerTurn && activeFrame == null) { vm.tap(square) },
+                            .clickable(enabled = !finished && !computerTurn && !flipping) { vm.tap(square) },
                             contentAlignment = Alignment.Center) {
                             if (visiblePiece != Piece.NONE && !movingDestination)
-                                PieceDrawing(visiblePiece, Modifier.fillMaxSize(.88f))
+                                PieceDrawing(visiblePiece, Modifier.fillMaxSize(.88f).graphicsLayer { rotationZ = -boardAngle })
                             Canvas(Modifier.fillMaxSize()) {
                                 val dark = Color(0xff141817)
                                 val coordinateExtent = coordinateSize.toPx()
@@ -438,11 +472,13 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                 }
                             }
                             if (col == 0) Box(Modifier.align(Alignment.TopStart).size(coordinateSize)
-                                .background(base).testTag("rank-${rank + 1}"), contentAlignment = Alignment.Center) {
+                                .background(base).graphicsLayer { alpha = if (flipping) 0f else 1f }
+                                .testTag("rank-${rank + 1}"), contentAlignment = Alignment.Center) {
                                 Text("${rank + 1}", color = Color(0xff141817), fontSize = 9.sp, lineHeight = 12.sp)
                             }
                             if (row == 7) Box(Modifier.align(Alignment.BottomEnd).size(coordinateSize)
-                                .background(base).testTag("file-${'a' + file}"), contentAlignment = Alignment.Center) {
+                                .background(base).graphicsLayer { alpha = if (flipping) 0f else 1f }
+                                .testTag("file-${'a' + file}"), contentAlignment = Alignment.Center) {
                                 Text("${'a' + file}", color = Color(0xff141817), fontSize = 9.sp, lineHeight = 12.sp)
                             }
                         }
@@ -663,13 +699,13 @@ private fun DialogChoices(first: String, second: String, secondSelected: Boolean
 
 @Composable
 private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
-    var computer by remember { mutableStateOf(vm.state.computer) }
-    var white by remember { mutableStateOf(vm.state.humanWhite) }
-    var advanced by remember { mutableStateOf(false) }
-    var skill by remember { mutableStateOf(vm.state.engine.skill.toString()) }
-    var time by remember { mutableStateOf(vm.state.engine.time.toString()) }
-    var elo by remember { mutableStateOf(vm.state.engine.elo.toString()) }
-    var limited by remember { mutableStateOf(vm.state.engine.limitStrength) }
+    var computer by rememberSaveable { mutableStateOf(vm.state.computer) }
+    var white by rememberSaveable { mutableStateOf(vm.state.humanWhite) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    var skill by rememberSaveable { mutableStateOf(vm.state.engine.skill.toString()) }
+    var time by rememberSaveable { mutableStateOf(vm.state.engine.time.toString()) }
+    var elo by rememberSaveable { mutableStateOf(vm.state.engine.elo.toString()) }
+    var limited by rememberSaveable { mutableStateOf(vm.state.engine.limitStrength) }
     var error by remember { mutableStateOf<String?>(null) }
     AppDialog("Start a new game", onClose) {
         Text("Starting a new game replaces your current board.")
@@ -711,9 +747,9 @@ private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
 
 @Composable
 private fun HintDialog(vm: ChessViewModel, onClose: () -> Unit) {
-    var advanced by remember { mutableStateOf(vm.state.hints != HintSettings()) }
-    var time by remember { mutableStateOf(vm.state.hints.time.toString()) }
-    var depth by remember { mutableStateOf(vm.state.hints.depth.toString()) }
+    var advanced by rememberSaveable { mutableStateOf(vm.state.hints != HintSettings()) }
+    var time by rememberSaveable { mutableStateOf(vm.state.hints.time.toString()) }
+    var depth by rememberSaveable { mutableStateOf(vm.state.hints.depth.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
     AppDialog("Suggestion settings", onClose) {
         Text("Applies only to Suggest move. Opponent settings and mistake rewinds are unchanged.")

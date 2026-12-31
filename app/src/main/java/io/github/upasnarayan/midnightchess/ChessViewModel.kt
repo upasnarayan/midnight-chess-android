@@ -33,11 +33,13 @@ class ChessViewModel @JvmOverloads constructor(
     var promotion by mutableStateOf<List<Move>>(emptyList()); private set
     var hint by mutableStateOf<String?>(null); private set
     var mistake by mutableStateOf<Mistake?>(null); private set
+    var resetOutcome by mutableStateOf<String?>(null); private set
     var busy by mutableStateOf<String?>(null); private set
     var message by mutableStateOf("Select Suggest move for a Stockfish recommendation."); private set
     var error by mutableStateOf<String?>(null); private set
     var resetWhite by mutableStateOf(true)
     var boardMotion by mutableStateOf<BoardMotion?>(null); private set
+    var boardFlipMotion by mutableStateOf<Long?>(null); private set
     private var motionId = 0L
     private val engine = Stockfish(application)
     private val preferences by lazy { application.getSharedPreferences("midnight-chess", 0) }
@@ -77,10 +79,18 @@ class ChessViewModel @JvmOverloads constructor(
     }
     private fun save() { check(saves.trySend(state).isSuccess) { "Save queue is unavailable." } }
     fun dismissError() { error = null }
+    fun reportSharingError(failure: Exception) {
+        Log.e("MidnightChess", "PGN sharing failed", failure)
+        error = "Unable to share the PGN. ${failure.message ?: "Please retry."}"
+    }
     fun finishBoardMotion(id: Long) {
         if (boardMotion?.id == id) boardMotion = null
     }
+    fun finishBoardFlip(id: Long) {
+        if (boardFlipMotion == id) boardFlipMotion = null
+    }
     private fun animateMove(previous: List<String>) {
+        boardFlipMotion = null
         boardMotion = BoardMotion(++motionId, moveFrames(previous, state.moves))
     }
     private fun invalidateSearch() {
@@ -90,11 +100,13 @@ class ChessViewModel @JvmOverloads constructor(
         busy = null
         hint = null
         mistake = null
+        resetOutcome = null
     }
     fun cancel() { invalidateSearch(); message = "Search cancelled. Your game has not changed." }
     fun newGame(computer: Boolean, white: Boolean, settings: EngineSettings) {
         invalidateSearch()
         boardMotion = null
+        boardFlipMotion = null
         message = "Select Suggest move for a Stockfish recommendation."
         promotion = emptyList()
         selected = null
@@ -110,7 +122,12 @@ class ChessViewModel @JvmOverloads constructor(
         save()
     }
     fun setHints(settings: HintSettings) { state = state.copy(hints = settings.validated()); save() }
-    fun flip() { boardMotion = null; state = state.copy(flipped = !state.flipped); save() }
+    fun flip() {
+        boardMotion = null
+        boardFlipMotion = ++motionId
+        state = state.copy(flipped = !state.flipped)
+        save()
+    }
     fun toggleLegalHints(value: Boolean) { state = state.copy(legalHints = value); save() }
     fun undo() {
         if (state.moves.isEmpty()) return
@@ -129,9 +146,9 @@ class ChessViewModel @JvmOverloads constructor(
     fun tap(square: Square) {
         val board = board
         if (!loaded || board.finished || computerTurn || promotion.isNotEmpty()) return
-        if (busy != null) cancel()
+        boardMotion = null
         val moves = board.legalMoves().filter { it.from == selected && it.to == square }
-        if (moves.size > 1) { promotion = moves; return }
+        if (moves.size > 1) { invalidateSearch(); promotion = moves; return }
         if (moves.size == 1) { play(moves.single()); return }
         selected = if (square == selected) null else
             square.takeIf { board.getPiece(it) != Piece.NONE && board.getPiece(it).pieceSide == board.sideToMove }
@@ -219,7 +236,7 @@ class ChessViewModel @JvmOverloads constructor(
                 val beforeScore = before.score
                 val afterScore = when {
                     afterBoard.isMated -> Evaluation(if (afterBoard.sideToMove == learner) -100000 else 100000)
-                    afterBoard.isDraw -> Evaluation(0)
+                    afterBoard.drawn -> Evaluation(0)
                     else -> engine.search(moves.take(index + 1), EngineSettings(20, false, 1320, 300), 18)
                         .score.forSide(afterBoard.sideToMove, learner)
                 }
@@ -229,14 +246,19 @@ class ChessViewModel @JvmOverloads constructor(
                     return@runSearch
                 }
             }
-            message = "No significant mistake found at this search depth. Your game has not changed."
+            if (token == generation && moves == state.moves) {
+                message = "No significant mistake found at this search depth. Your game has not changed."
+                resetOutcome = message
+            }
         }
     }
+    fun dismissResetOutcome() { resetOutcome = null }
     fun dismissMistake() { mistake = null; message = "Reset cancelled. Your game has not changed." }
     fun confirmReset() {
         val reset = mistake ?: return
         invalidateSearch()
         boardMotion = null
+        boardFlipMotion = null
         state = state.copy(moves = state.moves.take(reset.index))
         hint = reset.suggested
         selected = null
@@ -244,7 +266,7 @@ class ChessViewModel @JvmOverloads constructor(
         save()
     }
     fun pgn(): String {
-        val result = if (board.isMated) { if (board.sideToMove == Side.WHITE) "0-1" else "1-0" } else if (board.isDraw) "1/2-1/2" else "*"
+        val result = if (board.isMated) { if (board.sideToMove == Side.WHITE) "0-1" else "1-0" } else if (board.drawn) "1/2-1/2" else "*"
         val white = if (state.computer && !state.humanWhite) "Stockfish Lite" else "White player"
         val black = if (state.computer && state.humanWhite) "Stockfish Lite" else "Black player"
         val text = sanHistory(state.moves).mapIndexed { index, san -> if (index % 2 == 0) "${index / 2 + 1}. $san" else san }.joinToString(" ")
