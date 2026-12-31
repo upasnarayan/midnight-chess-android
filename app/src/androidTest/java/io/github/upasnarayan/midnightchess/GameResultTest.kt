@@ -82,12 +82,16 @@ class GameResultTest {
                 compose.waitUntil(10000) { ValueAnimator.areAnimatorsEnabled() == enabled }
                 val vm = render(SavedState(computer = false, moves = mate.dropLast(1)))
                 val before = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
+                val bounds = compose.onNodeWithTag("game-status").fetchSemanticsNode().boundsInWindow
+                compose.mainClock.autoAdvance = false
                 compose.activityRule.scenario.onActivity { vm.tap(Square.D8); vm.tap(Square.H4) }
+                compose.mainClock.advanceTimeByFrame()
+                compose.mainClock.advanceTimeByFrame()
                 val amounts = mutableListOf<Int>()
                 repeat(if (enabled) 11 else 1) { frame ->
                     SystemClock.sleep(if (enabled) 60 else 100)
                     compose.mainClock.advanceTimeByFrame()
-                    val bounds = compose.onNodeWithTag("game-status").fetchSemanticsNode().boundsInWindow
+                    instrumentation.waitForIdleSync()
                     val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
                     val y = bounds.top.toInt() + 2
                     var gold = 0
@@ -108,6 +112,7 @@ class GameResultTest {
                     } else assertTrue("Reduced motion must show the complete bar", gold > bounds.width * .9f)
                     image.recycle()
                 }
+                compose.mainClock.autoAdvance = true
                 if (enabled) {
                     val maximum = amounts.max()
                     assertTrue("Must render intermediate sweep frames: $amounts", amounts.any { it in 1 until maximum - 20 })
@@ -116,6 +121,7 @@ class GameResultTest {
                 assertEquals(before, compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
             }
         } finally {
+            compose.mainClock.autoAdvance = true
             Settings.Global.putString(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, original)
             instrumentation.uiAutomation.dropShellPermissionIdentity()
         }
