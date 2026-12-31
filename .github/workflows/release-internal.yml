@@ -1,0 +1,66 @@
+name: Send app release to internal testing
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing app release tag, for example v0.1.0-alpha.13
+        type: string
+        required: true
+      dry_run:
+        description: Test the release trigger without signing or publishing to Play
+        type: boolean
+        default: true
+permissions:
+  contents: read
+  actions: write
+jobs:
+  dispatch:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve release and dispatch the exact source to internal testing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, re, subprocess
+
+          def gh(*args):
+              return subprocess.check_output(["gh", *args], text=True)
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["RELEASE_TAG"]
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?", tag):
+              raise SystemExit("Only versioned app release tags are accepted.")
+          release = json.loads(gh("api", f"repos/{repo}/releases/tags/{tag}"))
+          if release["draft"]:
+              raise SystemExit("Draft releases cannot publish to Play.")
+          commit = json.loads(gh("api", f"repos/{repo}/commits/{tag}"))["sha"]
+          file = json.loads(gh("api", f"repos/{repo}/contents/app/build.gradle.kts?ref={commit}"))
+          gradle = base64.b64decode(file["content"]).decode()
+          match = re.search(r"^\s*versionCode\s*=\s*([1-9][0-9]*)\s*$", gradle, re.MULTILINE)
+          if not match:
+              match = re.search(r"^\s*}\s*\?:\s*([1-9][0-9]*)\s*$", gradle, re.MULTILINE)
+          if not match:
+              raise SystemExit("Cannot determine the release's versionCode; use the publishing workflow with explicit inputs.")
+          name_match = re.search(r'^\s*versionName\s*=\s*"([^"]+)"', gradle, re.MULTILINE)
+          if not name_match or "v" + name_match[1] != tag:
+              raise SystemExit("Release tag must match the app's configured versionName.")
+          inputs = {
+              "version_code": match[1],
+              "release_name": name_match[1] + " - Internal test",
+              "release_notes": "Midnight Chess " + name_match[1] + ". Release details: " + release["html_url"],
+              "source_ref": commit,
+              "dry_run": "true" if os.environ["DRY_RUN"] == "true" else "false",
+          }
+          subprocess.run(
+              ["gh", "api", "--method", "POST", f"repos/{repo}/actions/workflows/play-internal.yml/dispatches", "--input", "-"],
+              input=json.dumps({"ref": "main", "inputs": inputs}), text=True, check=True)
+          print(f"Dispatched version code {match[1]} from commit {commit}; dry_run={inputs['dry_run']}.")
+          PY

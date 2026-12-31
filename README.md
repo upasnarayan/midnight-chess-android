@@ -176,7 +176,129 @@ Application ID: `io.github.upasnarayan.midnightchess`. Choose the permanent ID
 before the first Play release. The owner must configure production signing or
 Play App Signing, choose a release version, test on real devices, prepare store
 assets/support details, and complete current Play Console policy declarations.
-The app is not automatically published to Google Play by CI.
+Ordinary pushes never publish to Google Play. Publishing a versioned GitHub app
+release (for example `v0.1.0-alpha.13`, including a prerelease) automatically starts
+**Send app release to internal testing**. It resolves that tag's exact commit and
+configured version code, then starts **Publish Play internal test** on `main`
+with that immutable source commit. Drafts and source-only `play-internal-*`
+releases do not trigger uploads. There is no production publication step.
+
+### One-time internal publishing setup
+
+1. In GitHub repository **Settings → Environments**, create `play-internal`.
+   Leave **Required reviewers** empty and restrict deployment branches to `main`.
+   Internal testing requires no separate approval after starting the
+   workflow. A future production workflow should use a separate environment
+   with required reviewers; this workflow cannot publish to production.
+2. In Google Cloud, enable the **Google Play Android Developer API** and create
+   a dedicated service account. No Google Cloud Owner/Editor role is needed just
+   to publish to Play. Create its JSON key and keep it private.
+3. Invite that service-account email in Play Console **Manage account →
+   Users and permissions** (at developer-account level, outside the app).
+   Grant access only to Midnight Chess with **View app information (read-only)**
+   and **Release apps to testing tracks**. Add **Manage testing tracks and edit
+   tester lists** only if Play reports that it is required. Do not grant
+   production-release, financial, account-admin, or other-app access.
+4. Add these **environment secrets** to `play-internal`, never to source or chat:
+
+   | Secret | Value |
+   | --- | --- |
+   | `PLAY_UPLOAD_KEYSTORE_BASE64` | Base64 contents of the existing upload `.jks` |
+   | `PLAY_UPLOAD_STORE_PASSWORD` | Existing keystore password |
+   | `PLAY_UPLOAD_KEY_PASSWORD` | Existing `upload` alias key password, often the same |
+   | `PLAY_SERVICE_ACCOUNT_JSON` | Complete service-account JSON key |
+
+   In PowerShell, copy the encoded keystore directly to the clipboard:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\midnight-chess-upload.jks).Path)) | Set-Clipboard
+   ```
+
+   Paste it into the keystore secret, save, then clear the clipboard. Base64 is
+   not encryption. The existing key alias must remain `upload`; never generate a
+   replacement upload key merely to configure CI.
+
+### Publishing an internal test
+
+### PR visual approval
+
+App changes are proposed in a PR. **Visual release review** records three native
+UI tours on each of ten phone/tablet/font configurations. The PR's Checks tab
+links to the Actions run; download the `visual-review-<screen-size>` artifacts
+and open `README.html` to inspect GIFs, original MP4s, stills, and the per-step
+coverage report. Artifacts expire after 30 days. Failures remain in the report.
+The scope is all primary features on the listed configurations, not exhaustive
+coverage of every chess position, device, accessibility service, or failure mode.
+Only the PGN chooser launch is intercepted; no game is sent to another app.
+
+In repository **Settings → Rules → Rulesets**, protect `main`: require a pull
+request, at least one approving review, dismissal of stale approvals on changes,
+and the **Visual review complete** status check. Do not allow direct-push bypass
+for ordinary changes. The workflow supplies evidence; only the reviewer can
+decide whether the GIFs look acceptable. A one-screen smoke test intentionally
+does not pass the full-review check.
+
+Once an approved app PR is merged, **Release approved app version** creates a
+GitHub release only if its version tag does not already exist. That dispatches
+the exact version to Internal testing. CI-only/documentation changes do not
+create app releases, and reusing a versionName does not create another upload.
+Increment both versionName and versionCode in an app PR intended for release.
+No separate `visual-review` environment approval is used: PR approval is the
+visual gate. An environment of that name can remain unused. Production
+publishing remains out of scope and needs its own protected approval policy.
+
+The recording harness lives outside app sources and is injected only into the
+instrumentation-test APK. The manifest identifies both the exact app commit and
+the separate harness commit. Screen recordings never contain signing secrets.
+
+### Internal-test upload mechanics
+
+Normal flow: publish the reviewed GitHub app release. The version tag must match
+the app's `versionName`, and its `versionCode` must be unused on Play. The trigger
+uses short English notes linking to the full GitHub release notes. The workflow
+builds the tag's source, not a newer app from `main`. No user workflow click is
+needed. Layout-preview branches remain unpublished until explicitly released.
+
+To test the trigger against an existing release without uploading, run **Send
+app release to internal testing** with its tag and **dry_run** checked. Creating a
+GitHub release with a workflow's `GITHUB_TOKEN` does not generate another workflow
+run; such release-creation workflows must explicitly dispatch this trigger.
+Releases created by the owner or a separate authorized GitHub App use the normal
+published-release event.
+
+For recovery or a direct on-demand run, open **Actions → Publish Play internal
+test → Run workflow** on `main`. Supply
+an unused version code higher than every code already uploaded to Play, a name
+up to 50 characters, and English release notes up to 500 characters without
+`<en-US>` tags. Codes are explicit rather than derived from CI run numbers, which
+could collide with manually uploaded builds. `versionName` remains the app's
+configured version; update it in source for a new named app version. A
+`source_ref` supplied by the release trigger selects the immutable release
+commit; leaving it blank builds the workflow commit.
+
+Leave **dry_run** checked first. It runs the existing JVM/lint/build and emulator
+checks and creates a `play-internal-package` artifact containing the unsigned
+verified AAB, English notes, build metadata, and complete matching source.
+It reads no signing credentials, creates no public release, and does not
+contact Google Play. The metadata records the exact source commit and version
+code; `PLAY_VERSION_CODE` overrides only the code during that build.
+
+When ready, run again with the same reviewed inputs and **dry_run** unchecked.
+No additional environment approval is required. The job restores credentials into
+private temporary files, signs the AAB, verifies its signature, publishes the
+matching complete GPL source as a GitHub prerelease, and uploads the AAB to Play
+**Internal testing** with status `completed`. It does not use **Internal app
+sharing**, modify testers, or publish a production release. Source prereleases
+are public even if Play subsequently rejects the upload. A retry can reuse a
+source prerelease only when its commit and archive digest match exactly.
+
+Credentials are not included in artifacts or source archives and temporary key
+files are deleted even after an upload error. Restrict changes to publishing
+workflows, and review the exact commit before manually running a real upload.
+Keep the environment's main-only branch restriction enabled to protect its
+secrets. Google Play approval/processing and account eligibility remain external
+requirements. An already-used version code cannot be uploaded again, even if a
+previous release was discarded.
 
 The manually dispatched **Capture Play Store screenshots** workflow captures four
 unaltered native screens each at 1080x1920 (phone), 1920x1080 (7-inch-class
