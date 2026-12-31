@@ -17,6 +17,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   retain their actual settings; changing the slider does not affect training strength.
 - Legal moves, check/draw detection, castling, en passant, four promotions,
   undo, board flip, legal-destination hints, and PGN sharing.
+  Promotion uses accessible icon buttons in a 2x2 grid: Queen/Rook above
+  Bishop/Knight, drawn in the promoting player's color.
 - Pieces animate over 480 ms, matching the website, for human/computer moves and
   undo. Castling moves the rook too; promotion changes the piece at the end.
   Computer-game undo reverses both plies in order. Android's disabled-animation
@@ -52,16 +54,26 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   Compact portrait actions stay pinned outside the scrollable board region.
   Player strips align to the portrait board edges or the landscape board's
   top and bottom in the rail.
-  Short landscape rails omit the decorative wordmark so turn/result text and
-  primary actions remain fully visible. Larger rails retain the wordmark.
+  Landscape player names align with the board's top and bottom; lower captures
+  grow inward above the name. Branding, status and actions distribute evenly
+  through the available rail height. Short rails use smaller decorative branding
+  and capture chips, retaining all six actions when measured space permits.
+  The rail uses all remaining width, with 8dp outer margins and an 8–24dp
+  board gap taken only from spare width, never from the board.
 - Website-style header branding: a rounded knight badge and a single-line
   **midnight**chess. wordmark that sizes to the available space. The badge and
   dot use the selected theme accent, including custom RGB colors, while the
   text retains readable light and muted colors.
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
-  The primary bar is **Undo | Suggest | New | ⋮**, with 48dp touch regions
-  and slimmer visual buttons. Tapping **More options** opens an anchored,
+  Roomy layouts show all six actions directly: **Undo | Suggest | New** above
+  **Flip | History | Training**. Layouts try six actions with the legend,
+  six without it, then denser branding/captures and six actions before using
+  overflow. Choices measure actual text and control heights, not font-scale
+  breakpoints. Dense six-button rows keep Theme/About in the overflow menu.
+  Only genuinely constrained layouts reduce to
+  **Undo | Suggest | New | ⋮**, with 48dp touch regions and slimmer visual
+  buttons. Tapping **More options** opens an anchored,
   scrollable expansion of all six actions: Undo/Suggest/New, then
   Flip/History/Training, with Theme and About beneath. The legend is also
   available in History. When measured labels cannot fit on one line, the bar
@@ -70,10 +82,13 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   On exceptionally short windows or large fonts, content scrolls rather than
   shrinking the portrait board or user text.
   Portrait top and bottom padding is 3% of usable height, bounded to 8–32dp
-  and reduced only when necessary to fit. Spare space is distributed above
+  and reduced only when necessary to fit. Decorative content-edge padding can
+  reach zero before content scrolls; system-bar insets remain protected.
+  Spare space is distributed above
   and below the width-filling board: turn status is centered between the
   header and opponent, and the legend between player and buttons. Narrow
-  landscape rails use 36dp visual button surfaces inside 48dp touch regions.
+  action surfaces are 36dp high inside 48dp touch regions. Visible horizontal
+  gaps are 12dp, increasing to 16dp in wide button grids.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Finished games color the existing status bar: gold for a human win or either
   local player's win, slate blue for a human loss, and light gray for a draw.
