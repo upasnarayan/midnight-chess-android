@@ -60,6 +60,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
 private fun SpacedPortrait(
     height: Dp,
     compact: Boolean,
+    dense: Boolean,
     header: @Composable () -> Unit,
     status: @Composable () -> Unit,
     opponent: @Composable () -> Unit,
@@ -110,7 +112,7 @@ private fun SpacedPortrait(
     actions: @Composable () -> Unit,
     board: @Composable () -> Unit
 ) {
-    val padding = (height * .03f).coerceIn(8.dp, 32.dp)
+    val padding = if (dense) 4.dp else (height * .03f).coerceIn(8.dp, 32.dp)
     if (compact) {
         Column(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -158,13 +160,14 @@ private fun SpacedPortraitContent(
         val legend = measured[5]
         val actions = measured[6]
         val viewport = height.roundToPx()
-        val gap = 4.dp.roundToPx()
+        val gap = (if (edgePadding <= 4.dp) 2.dp else 4.dp).roundToPx()
+        val gapCount = if (bottomEdge) 6 else 4
         val elements = measured.sumOf { it.height }
         val edges = if (bottomEdge) 2 else 1
         val padding = edgePadding.roundToPx()
-            .coerceAtMost(((viewport - elements - 6 * gap) / edges).coerceAtLeast(gap))
-        val total = maxOf(viewport, elements + 6 * gap + edges * padding)
-        val extra = total - elements - 6 * gap - edges * padding
+            .coerceAtMost(((viewport - elements - gapCount * gap) / edges).coerceAtLeast(gap))
+        val total = maxOf(viewport, elements + gapCount * gap + edges * padding)
+        val extra = total - elements - gapCount * gap - edges * padding
         val headerY = padding
         val opponentY = headerY + header.height + turn.height + 2 * gap + (extra * .45f).roundToInt()
         val boardY = opponentY + opponent.height + gap
@@ -189,8 +192,9 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight && maxWidth >= 480.dp
         if (landscape) {
-            val rail = if (maxWidth >= 1000.dp) 240.dp else 200.dp
-            val side = minOf(maxWidth - rail - 24.dp, maxHeight - 16.dp).coerceAtLeast(1.dp)
+            val baseRail = if (maxWidth >= 1000.dp) 240.dp else 200.dp
+            val side = minOf(maxWidth - baseRail - 24.dp, maxHeight - 16.dp).coerceAtLeast(1.dp)
+            val rail = minOf(280.dp, maxWidth - side - 24.dp).coerceAtLeast(baseRail)
             val compact = side < 500.dp * fontScale
             Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
@@ -201,11 +205,8 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
                         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                         GameHeader(showDialog, Modifier.fillMaxWidth(), compact = true)
                         GameStatus(vm)
-                        if (compact) CompactActions(vm, showDialog) else {
-                            MainActions(vm, showDialog, spacious = false)
-                            TextButton(onClick = { showDialog("options") }) { Text("Options") }
-                            BoardLegend(palette)
-                        }
+                        CompactActions(vm, showDialog)
+                        if (!compact) BoardLegend(palette)
                     }
                     Box(Modifier.testTag("player-label")) { PlayerLabel(top.flip(), vm) }
                 }
@@ -217,16 +218,14 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
         } else {
             val side = (maxWidth - 16.dp).coerceAtLeast(1.dp)
             val compact = maxHeight - side < 284.dp * fontScale
-            SpacedPortrait(maxHeight, compact,
-                header = { GameHeader(showDialog, Modifier.fillMaxWidth(), compact) },
+            val dense = maxHeight - side < 250.dp * fontScale
+            SpacedPortrait(maxHeight, compact, dense,
+                header = { GameHeader(showDialog, Modifier.fillMaxWidth(), compact, dense) },
                 status = { GameStatus(vm) },
                 opponent = { PlayerLabel(top, vm) },
                 player = { PlayerLabel(top.flip(), vm) },
                 legend = { if (!compact) BoardLegend(palette) },
-                actions = {
-                    if (compact) CompactActions(vm, showDialog)
-                    else MainActions(vm, showDialog, spacious = false)
-                },
+                actions = { CompactActions(vm, showDialog) },
                 board = { BoardArea(vm, palette, Modifier.size(side), compact = true) })
         }
     }
@@ -287,21 +286,13 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 AppDialog("Unable to complete action", vm::dismissError) { Text(message) }
             }
             when (dialog) {
-                "options" -> AppDialog("Options", { dialog = null }) {
-                    DialogAction("New game", { dialog = "new" })
-                    DialogAction("History", { dialog = "history" }, outlined = true)
-                    DialogAction("Flip board", { vm.flip(); dialog = null }, outlined = true)
-                    DialogAction("Training", { dialog = "training" }, outlined = true)
-                    DialogAction("Theme", { dialog = "theme" }, outlined = true)
-                    DialogAction("About", { dialog = "about" }, outlined = true)
-                    BoardLegend(palette)
-                }
                 "new" -> NewGameDialog(vm, onClose = { dialog = null })
                 "training" -> AppDialog("Training tools", { dialog = null }) {
                     TrainingTools(vm, onSuggest = { vm.suggest(); dialog = null },
                         onReset = { vm.findMistake(); dialog = null }, onSettings = { dialog = "hints" })
                 }
                 "history" -> AppDialog("Move history", { dialog = null }) {
+                    BoardLegend(palette)
                     MoveHistory(vm) {
                         val pgn = vm.pgn()
                         scope.launch {
@@ -364,17 +355,19 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
 }
 
 @Composable
-private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
-    Row(modifier.heightIn(min = if (compact) 40.dp else 48.dp).testTag("game-header"),
+private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false,
+    dense: Boolean = false) {
+    Row(modifier.heightIn(min = if (dense) 32.dp else if (compact) 40.dp else 48.dp).testTag("game-header"),
         verticalAlignment = Alignment.CenterVertically) {
         val colors = MaterialTheme.colorScheme
         Row(Modifier.weight(1f).padding(end = 8.dp).testTag("header-brand"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(32.dp).background(colors.primary, RoundedCornerShape(9.dp))
+            val badge = if (dense) 24.dp else 32.dp
+            Box(Modifier.size(badge).background(colors.primary, RoundedCornerShape(9.dp))
                 .testTag("brand-badge").clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-                Text("\u265e", color = colors.onPrimary, fontSize = (28 / LocalDensity.current.fontScale).sp,
-                    lineHeight = (32 / LocalDensity.current.fontScale).sp)
+                Text("\u265e", color = colors.onPrimary, fontSize = ((badge.value - 4) / LocalDensity.current.fontScale).sp,
+                    lineHeight = (badge.value / LocalDensity.current.fontScale).sp)
             }
             BasicText(buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("midnight") }
@@ -383,7 +376,7 @@ private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifi
             }, modifier = Modifier.weight(1f).testTag("brand-wordmark").semantics { heading() },
                 style = TextStyle(color = colors.onSurface, fontFamily = FontFamily.SansSerif, letterSpacing = (-.7).sp),
                 maxLines = 1, softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 23.sp, stepSize = .5.sp))
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = if (dense) 20.sp else 23.sp, stepSize = .5.sp))
         }
         if (!compact) {
             TextButton(onClick = { showDialog("theme") }) { Text("Theme") }
@@ -521,50 +514,90 @@ private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labelStyle = if (maxWidth < 240.dp) MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp)
             else MaterialTheme.typography.labelLarge
-        val stackedOptions = maxWidth < 240.dp
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-        Column(Modifier.fillMaxWidth().testTag("main-actions"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton(vm::undo, Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 4.dp)
-                .heightIn(min = 40.dp), shape = RoundedCornerShape(8.dp),
-                enabled = canUndo, colors = outlinedColors,
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val gap = 2.dp
+        val widths = listOf("Undo", "Suggest", "New").map {
+            maxOf(48.dp, with(density) { measurer.measure(it, style = labelStyle, maxLines = 1).size.width.toDp() } + 4.dp)
+        }
+        val oneRow = widths.reduce { total, width -> total + width } + 48.dp + gap * 3 <= maxWidth
+        val extra = if (oneRow) (maxWidth - widths.reduce { total, width -> total + width } - 48.dp - gap * 3) / 3 else 0.dp
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        val narrow = maxWidth < 240.dp
+        val verticalInset = if (narrow) 6.dp else 4.dp
+        val visualHeight = if (narrow) 36.dp else 40.dp
+        val buttons: @Composable RowScope.(Boolean) -> Unit = { singleRow ->
+            OutlinedButton(vm::undo,
+                (if (singleRow) Modifier.width(widths[0] + extra) else Modifier.weight(1f))
+                    .heightIn(min = 48.dp).padding(vertical = verticalInset).heightIn(min = visualHeight),
+                shape = RoundedCornerShape(8.dp), enabled = canUndo, colors = outlinedColors,
                 border = BorderStroke(1.dp, if (canUndo) colors.primary else colors.onSurface.copy(alpha = .4f)),
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) { Text("Undo", style = labelStyle) }
-            OutlinedButton(vm::suggest, Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 4.dp)
-                .heightIn(min = 40.dp), shape = RoundedCornerShape(8.dp),
-                enabled = canSuggest, colors = outlinedColors,
+            OutlinedButton(vm::suggest,
+                (if (singleRow) Modifier.width(widths[1] + extra) else Modifier.weight(1f))
+                    .heightIn(min = 48.dp).padding(vertical = verticalInset).heightIn(min = visualHeight),
+                shape = RoundedCornerShape(8.dp), enabled = canSuggest, colors = outlinedColors,
                 border = BorderStroke(1.dp, if (canSuggest) colors.primary else colors.onSurface.copy(alpha = .4f)),
                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) { Text("Suggest", style = labelStyle) }
-            if (!stackedOptions) Button({ showDialog("options") }, Modifier.weight(1f).heightIn(min = 48.dp)
-                .padding(vertical = 4.dp).heightIn(min = 40.dp), shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) { Text("Options", style = labelStyle) }
         }
-        if (stackedOptions) Button({ showDialog("options") },
-            Modifier.align(Alignment.CenterHorizontally).widthIn(min = 96.dp).heightIn(min = 48.dp)
-                .padding(vertical = 4.dp).heightIn(min = 40.dp), shape = RoundedCornerShape(8.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Options", style = labelStyle) }
+        val newAndMore: @Composable RowScope.(Boolean) -> Unit = { singleRow ->
+            Button({ showDialog("new") },
+                (if (singleRow) Modifier.width(widths[2] + extra) else Modifier.weight(1f))
+                    .heightIn(min = 48.dp).padding(vertical = verticalInset).heightIn(min = visualHeight),
+                shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp)) {
+                Text("New", style = labelStyle)
+            }
+            Box {
+                IconButton(onClick = { expanded = !expanded },
+                    modifier = Modifier.size(48.dp).testTag("more-options")
+                        .semantics { contentDescription = "More options" }) {
+                    Text("\u22ee", color = colors.primary, fontSize = 24.sp)
+                }
+                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                    Column(Modifier.width(288.dp).padding(horizontal = 8.dp)) {
+                        MainActions(vm, {
+                            expanded = false
+                            showDialog(it)
+                        }, spacious = false, onAction = { expanded = false })
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                        Row(Modifier.fillMaxWidth()) {
+                            TextButton({ expanded = false; showDialog("theme") }, Modifier.weight(1f)) { Text("Theme") }
+                            TextButton({ expanded = false; showDialog("about") }, Modifier.weight(1f)) { Text("About") }
+                        }
+                    }
+                }
+            }
         }
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Column(Modifier.fillMaxWidth().testTag("main-actions"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    buttons(oneRow)
+                    if (oneRow) newAndMore(true)
+                }
+                if (!oneRow) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    newAndMore(false)
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacious: Boolean = true,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier, onAction: () -> Unit = {}) {
     Column(modifier.fillMaxWidth().testTag("main-actions").padding(top = if (spacious) 8.dp else 0.dp,
         bottom = if (spacious) 12.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DialogAction("Undo", vm::undo, enabled = vm.state.moves.isNotEmpty() &&
+            DialogAction("Undo", { onAction(); vm.undo() }, enabled = vm.state.moves.isNotEmpty() &&
                 !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1),
                 modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
-            DialogAction("Suggest", vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
+            DialogAction("Suggest", { onAction(); vm.suggest() }, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
                 modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
             DialogAction("New", { showDialog("new") }, modifier = Modifier.weight(1f).fillMaxHeight()
                 .semantics { contentDescription = "New game" }, compact = true)
         }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DialogAction("Flip", vm::flip, modifier = Modifier.weight(1f).fillMaxHeight()
+            DialogAction("Flip", { onAction(); vm.flip() }, modifier = Modifier.weight(1f).fillMaxHeight()
                 .semantics { contentDescription = "Flip board" }, outlined = true, compact = true)
             DialogAction("History", { showDialog("history") }, modifier = Modifier.weight(1f).fillMaxHeight(),
                 outlined = true, compact = true)

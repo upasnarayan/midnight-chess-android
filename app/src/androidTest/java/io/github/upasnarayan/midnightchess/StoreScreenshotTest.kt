@@ -23,7 +23,7 @@ class StoreScreenshotTest {
         if (compose.onAllNodesWithText(short).fetchSemanticsNodes().isNotEmpty())
             compose.onNodeWithText(short).performClick()
         else {
-            compose.onNodeWithText("Options").performClick()
+            compose.onNodeWithContentDescription("More options").performClick()
             compose.onNodeWithText(label).performScrollTo().performClick()
         }
     }

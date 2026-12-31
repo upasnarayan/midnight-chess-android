@@ -36,7 +36,7 @@ class OfflineAppTest {
             return compose.onNodeWithText(short)
         if (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty())
             return compose.onNodeWithText(label)
-        compose.onNodeWithText("Options").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
         return compose.onNodeWithText(label).performScrollTo()
     }
 
@@ -171,9 +171,8 @@ class OfflineAppTest {
     private fun assertMainControlsFit() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val screen = compose.onNodeWithTag("game-screen").getUnclippedBoundsInRoot()
-        val full = compose.onAllNodesWithText("New").fetchSemanticsNodes().isNotEmpty()
-        val labels = listOf("midnightchess.", "Undo", "Suggest") +
-            if (full) listOf("New", "Training", "History", "Flip") else listOf("Options")
+        val full = compose.onAllNodesWithTag("board-legend").fetchSemanticsNodes().isNotEmpty()
+        val labels = listOf("midnightchess.", "Undo", "Suggest", "New")
         for (label in labels) {
             val node = compose.onNodeWithText(label).assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
@@ -197,7 +196,7 @@ class OfflineAppTest {
             assertTrue("Control '$label' text is clipped: ${layouts.map {
                 "size=${it.size}, paragraph=${it.multiParagraph.width}x${it.multiParagraph.height}, lines=${it.lineCount}"
             }}, visible=${widthPx}x$heightPx", complete)
-            if (label in listOf("Undo", "Suggest", "Options")) {
+            if (label in listOf("Undo", "Suggest", "New")) {
                 assertTrue("Short action '$label' must not split across lines: ${layouts.map { it.size to it.layoutInput.style.fontSize }}",
                     layouts.all { it.lineCount == 1 })
             }
@@ -254,14 +253,12 @@ class OfflineAppTest {
         } else {
             val controls = compose.onNodeWithTag("left-controls").getUnclippedBoundsInRoot()
             assertTrue("Landscape controls must be left of the board", controls.right <= board.left)
-            if (!full && controls.right - controls.left < 240.dp) {
-                val options = compose.onNodeWithText("Options").getUnclippedBoundsInRoot()
-                val undo = compose.onNodeWithText("Undo").getUnclippedBoundsInRoot()
-                assertTrue("Options belongs on the second row", options.top >= undo.bottom)
-                assertEquals("Options is centered in the left rail", ((controls.left + controls.right) / 2).value,
-                    ((options.left + options.right) / 2).value, 1f)
-            }
         }
+        val more = compose.onNodeWithContentDescription("More options").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val new = compose.onNodeWithText("New").getUnclippedBoundsInRoot()
+        assertTrue("More options follows New", more.left >= new.right - 1.dp)
+        assertEquals("More options stays alongside New", ((more.top + more.bottom) / 2).value,
+            ((new.top + new.bottom) / 2).value, 1f)
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
     }
@@ -298,22 +295,45 @@ class OfflineAppTest {
 
     @Test fun compactBarKeepsTouchTargetsAndSecondaryActionsAccessible() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
-        for (label in listOf("Undo", "Suggest", "Options")) {
+        for (label in listOf("Undo", "Suggest", "New")) {
             val bounds = compose.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot()
             assertTrue("$label needs a readable 40dp visual surface", bounds.bottom - bounds.top >= 40.dp)
         }
         val group = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
         assertTrue("The compact bar must retain 48dp touch regions", group.bottom - group.top >= 48.dp)
         val screen = compose.onNodeWithTag("game-screen").fetchSemanticsNode().boundsInRoot
-        val options = compose.onNodeWithText("Options").fetchSemanticsNode().boundsInRoot
+        val options = compose.onNodeWithText("New").fetchSemanticsNode().boundsInRoot
         val density = compose.activity.resources.displayMetrics.density
         compose.onNodeWithTag("game-screen").performTouchInput {
             click(Offset(options.center.x - screen.left, options.top - screen.top - 2 * density))
         }
-        for (label in listOf("New game", "Flip board", "History", "Training", "Theme", "About")) {
-            dialogNode(label).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training", "Theme", "About")) {
+            compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).performScrollTo().assertIsDisplayed()
         }
-        compose.onNodeWithContentDescription("Close Options").assertIsDisplayed().performClick()
+        compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Close Color theme").performClick()
+    }
+
+    @Test fun nearSquareWindowKeepsPrimaryActionsPinnedWhileTheBoardScrolls() {
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
+        val density = compose.activity.resources.displayMetrics.density
+        try {
+            shell("wm size ${(673 * density).toInt()}x${(841 * density).toInt()}")
+            compose.waitUntil(10000) {
+                val config = compose.activity.resources.configuration
+                kotlin.math.abs(config.screenWidthDp - 673) <= 2 &&
+                    kotlin.math.abs(config.screenHeightDp - 841) <= 2
+            }
+            assertMainControlsFit()
+            val actions = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
+            compose.onNodeWithTag("player-label").performScrollTo().assertIsDisplayed()
+            assertEquals("Primary actions stay pinned while scrolling the board content", actions,
+                compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot())
+            mainNode("New game").performClick()
+            compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
+        } finally { shell("wm size reset") }
     }
 
     @Test fun capturedPiecesFollowPlayersAcrossFlipRestoreUndoAndSmallLayouts() {
@@ -345,7 +365,7 @@ class OfflineAppTest {
             upperCaptures.top >= opponent.top && upperCaptures.bottom <= opponent.bottom)
         assertTrue("Lower captures must fit inside their player strip",
             lowerCaptures.top >= player.top && lowerCaptures.bottom <= player.bottom)
-        fun capturePlayerRows(filename: String) {
+        fun saveFrame(filename: String) {
             compose.mainClock.advanceTimeBy(600)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             android.os.SystemClock.sleep(300)
@@ -355,10 +375,21 @@ class OfflineAppTest {
             }
             bitmap.recycle()
         }
+        fun capturePlayerRows(filename: String, menu: Boolean = false) {
+            saveFrame(filename)
+            if (menu) {
+                compose.onNodeWithContentDescription("More options").performClick()
+                for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training"))
+                    compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).assertIsDisplayed()
+                saveFrame(filename.removeSuffix(".png") + "-menu.png")
+                compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
+                compose.onNodeWithContentDescription("Close Color theme").performClick()
+            }
+        }
         capturePlayerRows("captured-pieces-portrait.png")
         val previewDensity = compose.activity.resources.displayMetrics.density
         try {
-            for ((width, height) in listOf(360 to 640, 360 to 800, 411 to 891, 600 to 960, 960 to 600,
+            for ((width, height) in listOf(320 to 568, 568 to 320, 360 to 640, 360 to 800, 411 to 891, 600 to 960, 960 to 600,
                 800 to 1280, 1280 to 800)) {
                 shell("wm size ${(width * previewDensity).toInt()}x${(height * previewDensity).toInt()}")
                 compose.waitUntil(10000) {
@@ -375,7 +406,7 @@ class OfflineAppTest {
                         minOf((region.right - region.left).value, (region.bottom - region.top).value),
                         (actual.right - actual.left).value, 1f)
                 } else assertMainControlsFit()
-                capturePlayerRows("captured-pieces-${width}x$height.png")
+                capturePlayerRows("captured-pieces-${width}x$height.png", menu = width == 320 || width == 568)
             }
         } finally { shell("wm size reset") }
         compose.waitForIdle()
@@ -402,7 +433,7 @@ class OfflineAppTest {
                 config.screenWidthDp <= 330 && config.fontScale >= 1.29f
             }
             assertCapturedRows()
-            capturePlayerRows("captured-pieces-small-portrait.png")
+            capturePlayerRows("captured-pieces-small-portrait.png", menu = true)
             compose.activityRule.scenario.onActivity {
                 it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             }
@@ -410,7 +441,7 @@ class OfflineAppTest {
                 compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
             }
             assertCapturedRows()
-            capturePlayerRows("captured-pieces-small-landscape.png")
+            capturePlayerRows("captured-pieces-small-landscape.png", menu = true)
         } finally {
             compose.activityRule.scenario.onActivity {
                 it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

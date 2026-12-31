@@ -58,10 +58,12 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   text retains readable light and muted colors.
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
-  When space permits, the grid is **Undo | Suggest | New**, followed by
-  **Flip | History | Training**. Compact layouts instead keep a pinned
-  **Undo | Suggest | Options** bar with 48dp touch targets. Options contains
-  New game, Flip board, History, Training, Theme, About, and the legend.
+  The primary bar is **Undo | Suggest | New | ⋮**, with 48dp touch regions
+  and slimmer visual buttons. Tapping **More options** opens an anchored,
+  scrollable expansion of all six actions: Undo/Suggest/New, then
+  Flip/History/Training, with Theme and About beneath. The legend is also
+  available in History. When measured labels cannot fit on one line, the bar
+  wraps into Undo/Suggest above New/⋮ instead of shrinking the board or text.
   The mode depends on window dimensions and font scale, not current captures.
   On exceptionally short windows or large fonts, content scrolls rather than
   shrinking the portrait board or user text.
@@ -69,7 +71,7 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   and reduced only when necessary to fit. Spare space is distributed above
   and below the width-filling board: turn status is centered between the
   header and opponent, and the legend between player and buttons. Narrow
-  landscape rails put Options on a centered second row beneath Undo/Suggest.
+  landscape rails use 36dp visual button surfaces inside 48dp touch regions.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Finished games color the existing status bar: gold for a human win or either
   local player's win, slate blue for a human loss, and light gray for a draw.

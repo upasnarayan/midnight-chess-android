@@ -158,7 +158,7 @@ class PieceAnimationTest {
         }
         compose.waitUntil(10000) { vm.loaded }
         if (compose.onAllNodesWithText("Training").fetchSemanticsNodes().isEmpty())
-            compose.onNodeWithText("Options").performClick()
+            compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Training").performScrollTo().performClick()
         compose.onNode(hasText("Reset to last good move") and hasAnyAncestor(isDialog())).performClick()
         compose.waitUntil(15000) { vm.busy == null }
