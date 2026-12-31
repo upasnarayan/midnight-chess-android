@@ -500,6 +500,7 @@ private fun GameStatus(vm: ChessViewModel) {
     }
     val shownStatus = if (needsShortHint && board.isKingAttacked && vm.busy == null && !gameOver)
         "${board.sideToMove.label()} · Check" else statusText
+    val hintWidth = maxWidth * .45f
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).testTag("game-status")
         .clip(RoundedCornerShape(6.dp))
         .background(if (finished) Color(0xffadb4af) else Color.Transparent)
@@ -517,7 +518,7 @@ private fun GameStatus(vm: ChessViewModel) {
                 overflow = TextOverflow.Ellipsis)
             if (san != null) {
                 Text(if (needsShortHint) "Hint: $san" else "Suggested: $san",
-                    Modifier.widthIn(max = maxWidth * .45f).testTag("hint-status")
+                    Modifier.widthIn(max = hintWidth).testTag("hint-status")
                         .semantics { contentDescription = "Suggested move: $san" },
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
