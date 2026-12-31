@@ -400,7 +400,7 @@ private fun SelectionText(text: String) {
 @Composable
 private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier) {
     val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
-    Layout(modifier, content = {
+    Layout(modifier = modifier, content = {
         Box { PlayerLabel(top, vm) }
         Box { BoardArea(vm, palette, Modifier.fillMaxWidth(), compact = true) }
         Box { PlayerLabel(top.flip(), vm) }
