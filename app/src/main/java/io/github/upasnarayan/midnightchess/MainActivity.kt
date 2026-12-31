@@ -117,7 +117,7 @@ private fun CenteredBoardLayout(
         val player = measurables[4].measure(controls)
         val legend = measurables[5].measure(controls)
         val actions = measurables[6].measure(controls)
-        val padding = (height * .02f).roundToInt().coerceIn(8.dp.roundToPx(), 24.dp.roundToPx())
+        val padding = (height * .03f).roundToInt().coerceIn(8.dp.roundToPx(), 32.dp.roundToPx())
         val topMinimum = top.height + turn.height + opponent.height + 2 * padding
         val bottomMinimum = player.height + legend.height + actions.height + 2 * padding
         val side = minOf(width, (height - 2 * maxOf(topMinimum, bottomMinimum)).coerceAtLeast(0))

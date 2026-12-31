@@ -162,7 +162,7 @@ class OfflineAppTest {
             val player = compose.onNodeWithTag("player-label").getUnclippedBoundsInRoot()
             val turn = compose.onNodeWithTag("game-status").getUnclippedBoundsInRoot()
             val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
-            val padding = ((content.bottom - content.top) * .02f).coerceIn(8.dp, 24.dp)
+            val padding = ((content.bottom - content.top) * .03f).coerceIn(8.dp, 32.dp)
             val boardCenter = (board.top + board.bottom) / 2
             val screenCenter = (screen.top + screen.bottom) / 2
             assertTrue("Center the actual chessboard, not the combined group: board=$boardCenter screen=$screenCenter",

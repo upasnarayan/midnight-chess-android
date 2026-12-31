@@ -43,7 +43,7 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   available width on standard phones while keeping every action visible. Both
   button rows share the board's side edges and use compact rectangular controls.
   In portrait the square board itself is centered in the usable screen, excluding
-  system bars. Padding A is 2% of usable screen height, bounded to 8–24dp:
+  system bars. Padding A is 3% of usable screen height, bounded to 8–32dp:
   header below the upper safe edge, opponent and
   player labels next to the board, and actions above the lower safe edge.
   Turn status is centered between the header and opponent label. The larger
