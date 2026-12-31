@@ -169,7 +169,74 @@ Application ID: `io.github.upasnarayan.midnightchess`. Choose the permanent ID
 before the first Play release. The owner must configure production signing or
 Play App Signing, choose a release version, test on real devices, prepare store
 assets/support details, and complete current Play Console policy declarations.
-The app is not automatically published to Google Play by CI.
+Ordinary CI never publishes to Google Play. The separate manually dispatched
+**Publish Play internal test** workflow can publish only to the `internal` track.
+There is no production publication step.
+
+### One-time internal publishing setup
+
+1. In GitHub repository **Settings → Environments**, create `play-internal`.
+   Add a required reviewer and restrict deployment branches to `main`.
+   The workflow refuses real publishing unless a required reviewer is configured.
+   Allow the owner to approve their own run if they are the only maintainer.
+2. In Google Cloud, enable the **Google Play Android Developer API** and create
+   a dedicated service account. No Google Cloud Owner/Editor role is needed just
+   to publish to Play. Create its JSON key and keep it private.
+3. Invite that service-account email in Play Console **Users and permissions**.
+   Grant access only to Midnight Chess with **View app information (read-only)**
+   and **Release apps to testing tracks**. Add **Manage testing tracks and edit
+   tester lists** only if Play reports that it is required. Do not grant
+   production-release, financial, account-admin, or other-app access.
+4. Add these **environment secrets** to `play-internal`, never to source or chat:
+
+   | Secret | Value |
+   | --- | --- |
+   | `PLAY_UPLOAD_KEYSTORE_BASE64` | Base64 contents of the existing upload `.jks` |
+   | `PLAY_UPLOAD_STORE_PASSWORD` | Existing keystore password |
+   | `PLAY_UPLOAD_KEY_PASSWORD` | Existing `upload` alias key password, often the same |
+   | `PLAY_SERVICE_ACCOUNT_JSON` | Complete service-account JSON key |
+
+   In PowerShell, copy the encoded keystore directly to the clipboard:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\midnight-chess-upload.jks).Path)) | Set-Clipboard
+   ```
+
+   Paste it into the keystore secret, save, then clear the clipboard. Base64 is
+   not encryption. The existing key alias must remain `upload`; never generate a
+   replacement upload key merely to configure CI.
+
+### Publishing an internal test
+
+Open **Actions → Publish Play internal test → Run workflow** on `main`. Supply
+an unused version code higher than every code already uploaded to Play, a name
+up to 50 characters, and English release notes up to 500 characters without
+`<en-US>` tags. Codes are explicit rather than derived from CI run numbers, which
+could collide with manually uploaded builds. `versionName` remains the app's
+configured version; update it in source for a new named app version.
+
+Leave **dry_run** checked first. It runs the existing JVM/lint/build and emulator
+checks and creates a `play-internal-package` artifact containing the unsigned
+verified AAB, English notes, build metadata, and complete matching source.
+It reads no signing credentials, creates no public release, and does not
+contact Google Play. The metadata records the exact source commit and version
+code; `PLAY_VERSION_CODE` overrides only the code during that build.
+
+When ready, run again with the same reviewed inputs and **dry_run** unchecked.
+Approve the protected environment deployment. The job restores credentials into
+private temporary files, signs the AAB, verifies its signature, publishes the
+matching complete GPL source as a GitHub prerelease, and uploads the AAB to Play
+**Internal testing** with status `completed`. It does not use **Internal app
+sharing**, modify testers, or publish a production release. Source prereleases
+are public even if Play subsequently rejects the upload. A retry can reuse a
+source prerelease only when its commit and archive digest match exactly.
+
+Credentials are not included in artifacts or source archives and temporary key
+files are deleted even after an upload error. Restrict changes to publishing
+workflows, and review the exact commit before approving access to environment
+secrets. Google Play approval/processing and account eligibility remain external
+requirements. An already-used version code cannot be uploaded again, even if a
+previous release was discarded.
 
 The manually dispatched **Capture Play Store screenshots** workflow captures four
 unaltered native screens each at 1080x1920 (phone), 1920x1080 (7-inch-class
