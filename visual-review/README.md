@@ -67,6 +67,14 @@ manifest.json               App/harness commits, actual configuration,
                             per-step pass/fail, time range, and file hashes
 ```
 
+The combined `visual-review-html-bundle` artifact has one `index.html` linking
+all screen sizes. Each screen's HTML embeds the GIFs, contact sheets, and labeled
+checkpoint images. Open it locally after unzipping; no server or internet is
+required. Original MP4s remain separate. The PR contains one short evidence link
+that is updated on subsequent runs, not a growing inline media gallery.
+Nothing is deployed to GitHub Pages. All Actions artifacts expire after 30 days,
+using GitHub's built-in cleanup rather than a separate hosting-retention system.
+
 The manifest distinguishes failed chapters from passed chapters. A recorder
 timeout is a failure, even if the UI assertions pass. Videos are not silently
 truncated, app frames are not rearranged, and failed chapters are not retried

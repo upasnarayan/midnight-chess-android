@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Record bounded native UI tours; preserve failed chapters and original video."""
 import argparse
+import base64
 import hashlib
 import html
 import json
@@ -26,7 +27,7 @@ def adb(*args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--source", type=pathlib.Path, required=True)
+    parser.add_argument("--apk-directory", type=pathlib.Path, required=True)
     parser.add_argument("--output", type=pathlib.Path, required=True)
     parser.add_argument("--profile", type=json.loads, required=True)
     parser.add_argument("--commit", required=True)
@@ -61,7 +62,7 @@ def main():
         adb("shell", "wm", "density", str(profile["density"]))
         adb("shell", "settings", "put", "system", "font_scale", str(profile["font"]))
         adb("shell", "settings", "put", "global", "animator_duration_scale", "1")
-        apk_root = args.source / "app/build/outputs/apk"
+        apk_root = args.apk_directory
         for application_id in (PACKAGE, f"{PACKAGE}.test"):
             candidates = []
             for metadata_path in apk_root.rglob("output-metadata.json"):
@@ -188,35 +189,59 @@ def main():
         ]
         (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
         sections = []
+        def embedded(relative, mime):
+            path = output / relative
+            return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode() if path.is_file() else ""
+
+        chapter_titles = {
+            "01-play": "Play: moves, special moves, promotion, and the computer",
+            "02-menus-settings": "Menus and settings: actions, difficulty, colors, privacy, and saves",
+            "03-training-endings": "Training and endings: suggestions, rewinds, results, and maximum captures",
+        }
         for entry in manifest["chapters"]:
             chapter = entry["id"]
             rows = "".join(
                 f"<tr><td>{html.escape(step['id'])}</td><td>{html.escape(step['description'])}</td>"
                 f"<td>{html.escape(step['status'])}</td></tr>" for step in entry["steps"])
             gallery = "".join(
-                f"<figure><a href='stills/{html.escape(step['still'])}'><img loading='lazy' "
-                f"src='stills/{html.escape(step['still'])}' alt='{html.escape(step['description'])}'></a>"
-                f"<figcaption>{html.escape(step['id'])}: {html.escape(step['description'])}</figcaption></figure>"
+                f"<figure><figcaption><strong>{html.escape(step['id'])}</strong> · {html.escape(step['status'])}<br>"
+                f"{html.escape(step['description'])}<br>{step.get('startMs', 0) / 1000:.1f}–"
+                f"{step.get('endMs', 0) / 1000:.1f}s</figcaption>"
+                f"<img loading='lazy' src='{embedded('stills/' + step['still'], 'image/png')}' "
+                f"alt='{html.escape(step['description'])}' onclick='openImage(this)'></figure>"
                 for step in entry["steps"] if "still" in step)
             sections.append(
-                f"<h2>{chapter}: {entry['status']}</h2><img src='gifs/{chapter}.gif' alt='{chapter} recording'>"
+                f"<section><h2>{html.escape(chapter_titles[chapter])}</h2><p>Status: {entry['status']}</p>"
+                f"<figure><figcaption>Recorded tour · {entry.get('videoSeconds', 0):.1f} seconds</figcaption>"
+                f"<img src='{embedded('gifs/' + chapter + '.gif', 'image/gif')}' alt='{chapter} recording'></figure>"
                 f"<p>{html.escape(entry.get('error', ''))}</p>"
                 f"<p><a href='video/{chapter}.mp4'>Original MP4</a> · "
-                f"<a href='contact-sheets/{chapter}.png'>Contact sheet</a></p>"
+                "MP4 is a separate file in the downloaded artifact.</p>"
+                f"<details><summary>Overview contact sheet</summary><img loading='lazy' "
+                f"src='{embedded('contact-sheets/' + chapter + '.png', 'image/png')}' alt='{chapter} overview'></details>"
                 f"<table><tr><th>Step</th><th>Coverage</th><th>Status</th></tr>{rows}</table>"
-                f"<h3>Checkpoint image gallery</h3><div class='gallery'>{gallery}</div>")
+                f"<h3>Labeled checkpoint images</h3><div class='gallery'>{gallery}</div></section>")
         limitations = "".join(f"<li>{html.escape(value)}</li>" for value in manifest["limitations"])
         (output / "README.html").write_text(
             "<!doctype html><meta charset='utf-8'><title>Midnight Chess visual review</title>"
             "<style>body{font:16px system-ui;max-width:1000px;margin:auto;padding:20px;background:#141817;color:#edf0e9}"
             "img{max-width:100%;height:auto}a{color:#c5e99a}td,th{border:1px solid #63775e;padding:8px;text-align:left}"
-            "table{border-collapse:collapse}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}"
-            "figure{margin:0}figcaption{font-size:13px}</style>"
+            "table{border-collapse:collapse}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}"
+            "figure{margin:0}figcaption{font-size:13px;margin:8px 0}details{margin:12px 0}summary{cursor:pointer}"
+            "section{border-top:1px solid #63775e;padding:20px 0}.gallery img{max-height:420px;object-fit:contain;cursor:zoom-in}"
+            "dialog{max-width:95vw;max-height:95vh;background:#141817;color:#edf0e9;border:1px solid #63775e}"
+            "dialog img{max-height:85vh}dialog::backdrop{background:#000c}</style>"
             f"<h1>{html.escape(profile['name'])}: {manifest['status']}</h1>"
             f"<p>App commit: {html.escape(args.commit)}<br>Harness: {html.escape(args.harness)}</p>"
-            "<p>Open this downloaded file in your browser. These are native emulator recordings, not mockups."
+            "<p>Open this self-contained HTML file in your browser. GIFs and images are embedded; no internet is required."
+            " These are native emulator recordings, not mockups."
             " Review every GIF and any failed coverage before approving a release.</p>"
-            + "".join(sections) + f"<h2>Limits</h2><ul>{limitations}</ul>")
+            + "".join(sections) + f"<h2>Limits</h2><ul>{limitations}</ul>"
+            "<dialog id='viewer'><button onclick='document.getElementById(\"viewer\").close()'>Close</button>"
+            "<p id='image-label'></p><img id='full-image' alt=''></dialog>"
+            "<script>function openImage(image){const full=document.getElementById('full-image');"
+            "full.src=image.src;full.alt=image.alt;document.getElementById('image-label').textContent=image.alt;"
+            "document.getElementById('viewer').showModal();}</script>")
     if manifest["status"] != "passed":
         raise SystemExit("Visual tour failed; inspect manifest.json, logs, MP4s, and stills. Nothing was published.")
 
