@@ -12,6 +12,11 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - Advanced controls for native Skill Level, Elo limiting, Elo target, and time.
 - Legal moves, check/draw detection, castling, en passant, four promotions,
   undo, board flip, legal-destination hints, and PGN sharing.
+- Pieces animate over 480 ms, matching the website, for human/computer moves and
+  undo. Castling moves the rook too; promotion changes the piece at the end.
+  Computer-game undo reverses both plies in order. Android's disabled-animation
+  setting skips movement. Flip, resize, reset, new game, and restored saves do
+  not animate old moves; interrupted movement cannot change the actual game.
 - Saved games, themes, and settings stay on the device.
 - Six theme presets and custom RGB sliders. Trails, suggestions, selection,
   and legend adjust together. Dark accents are lightened for readable text.

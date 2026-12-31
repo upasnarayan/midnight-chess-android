@@ -2,6 +2,8 @@ package io.github.upasnarayan.midnightchess
 
 import android.content.Intent
 import android.animation.ValueAnimator
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.database.ContentObserver
 import android.graphics.Paint
 import android.os.Bundle
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -50,6 +53,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import android.view.animation.PathInterpolator
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -201,7 +211,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
 }
 
 @Composable
-fun LoadingContent() {
+private fun rememberSystemAnimationsEnabled(): Boolean {
     val context = LocalContext.current
     val resolver = context.contentResolver
     fun systemAnimationsEnabled() =
@@ -240,6 +250,12 @@ fun LoadingContent() {
             stopObservingNativeScale()
         }
     }
+    return animationsEnabled
+}
+
+@Composable
+fun LoadingContent() {
+    val animationsEnabled = rememberSystemAnimationsEnabled()
     Column(horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
@@ -314,6 +330,27 @@ private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
 
 @Composable
 fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val animationsEnabled = rememberSystemAnimationsEnabled()
+    val motion = vm.boardMotion
+    var animationFrame by remember(motion?.id) { mutableStateOf(motion?.frames?.firstOrNull()) }
+    var movement by remember(motion?.id) { mutableFloatStateOf(0f) }
+    var boardPixels by remember { mutableStateOf(IntSize.Zero) }
+    val activeFrame = animationFrame.takeIf { animationsEnabled && motion != null }
+    LaunchedEffect(motion?.id, animationsEnabled) {
+        val transition = motion ?: return@LaunchedEffect
+        if (animationsEnabled) {
+            for (frame in transition.frames) {
+                movement = 0f
+                animationFrame = frame
+                animatePieceMovement { movement = it }
+            }
+        }
+        animationFrame = null
+        vm.finishBoardMotion(transition.id)
+    }
+    DisposableEffect(vm) {
+        onDispose { vm.boardMotion?.let { vm.finishBoardMotion(it.id) } }
+    }
     val board = remember(vm.state.moves) { vm.board }
     val finished = remember(board) { board.finished }
     val computerTurn = vm.state.computer && (board.sideToMove == Side.WHITE) != vm.state.humanWhite && !finished
@@ -325,8 +362,16 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     val coordinateSize = 14.dp * LocalDensity.current.fontScale
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!compact) PlayerLabel(top, vm)
-        Column(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard")
-            .background(palette.panel).border(2.dp, palette.panel).padding(2.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard")
+            .background(palette.panel).border(2.dp, palette.panel).padding(2.dp).clipToBounds()
+            .onSizeChanged { size ->
+                if (boardPixels != IntSize.Zero && boardPixels != size) {
+                    vm.boardMotion?.let { vm.finishBoardMotion(it.id) }
+                }
+                boardPixels = size
+            }) {
+            val cellSize = maxWidth / 8
+            Column(Modifier.fillMaxSize()) {
             for (row in 0..7) {
                 Row(Modifier.weight(1f)) {
                     val rank = if (vm.state.flipped) row else 7 - row
@@ -335,6 +380,8 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                         val square = Square.squareAt(rank * 8 + file)
                         val name = square.name.lowercase()
                         val piece = board.getPiece(square)
+                        val visiblePiece = activeFrame?.pieces?.get(square) ?: piece
+                        val movingDestination = activeFrame?.motions?.any { it.to == square } == true
                         val trail = listOfNotNull(last, lastWhite, lastBlack).firstOrNull {
                             it.take(2) == name || it.substring(2, 4) == name
                         }
@@ -353,9 +400,10 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                 selected = vm.selected == square
                                 role = Role.Button
                             }
-                            .clickable(enabled = !finished && !computerTurn) { vm.tap(square) },
+                            .clickable(enabled = !finished && !computerTurn && activeFrame == null) { vm.tap(square) },
                             contentAlignment = Alignment.Center) {
-                            if (piece != Piece.NONE) PieceDrawing(piece, Modifier.fillMaxSize(.88f))
+                            if (visiblePiece != Piece.NONE && !movingDestination)
+                                PieceDrawing(visiblePiece, Modifier.fillMaxSize(.88f))
                             Canvas(Modifier.fillMaxSize()) {
                                 val dark = Color(0xff141817)
                                 val coordinateExtent = coordinateSize.toPx()
@@ -401,12 +449,56 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                     }
                 }
             }
+            }
+            if (activeFrame != null) Box(Modifier.matchParentSize().drawWithContent {
+                val cell = size.width / 8
+                val labelSize = coordinateSize.toPx()
+                val clearCoordinates = Path().apply {
+                    fillType = PathFillType.EvenOdd
+                    addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                    for (index in 0..7) {
+                        addRect(androidx.compose.ui.geometry.Rect(0f, index * cell, labelSize, index * cell + labelSize))
+                        addRect(androidx.compose.ui.geometry.Rect((index + 1) * cell - labelSize,
+                            size.height - labelSize, (index + 1) * cell, size.height))
+                    }
+                }
+                clipPath(clearCoordinates) { this@drawWithContent.drawContent() }
+            }) {
+            activeFrame.motions.forEach { path ->
+                fun column(square: Square) = if (vm.state.flipped) 7 - square.ordinal % 8 else square.ordinal % 8
+                fun row(square: Square) = if (vm.state.flipped) square.ordinal / 8 else 7 - square.ordinal / 8
+                Box(Modifier.offset {
+                    val cell = boardPixels.width / 8f
+                    IntOffset(
+                        ((column(path.from) + (column(path.to) - column(path.from)) * movement) * cell).roundToInt(),
+                        ((row(path.from) + (row(path.to) - row(path.from)) * movement) * cell).roundToInt())
+                }.size(cellSize).testTag("moving-piece-${path.from.name.lowercase()}-${path.to.name.lowercase()}")
+                    .clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+                    PieceDrawing(path.piece, Modifier.fillMaxSize(.88f))
+                }
+            }
+            }
         }
         if (!compact) {
             PlayerLabel(top.flip(), vm)
             BoardLegend(palette)
         }
     }
+}
+
+private suspend fun animatePieceMovement(onProgress: (Float) -> Unit) = suspendCancellableCoroutine<Unit> { continuation ->
+    val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 480
+        interpolator = PathInterpolator(.25f, .7f, .25f, 1f)
+        addUpdateListener { onProgress(it.animatedValue as Float) }
+        addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (continuation.isActive) continuation.resume(Unit)
+            }
+        })
+    }
+    continuation.invokeOnCancellation { animator.cancel() }
+    animator.start()
 }
 
 @Composable

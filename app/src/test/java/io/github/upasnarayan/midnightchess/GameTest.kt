@@ -50,5 +50,56 @@ class GameTest {
         assertFalse(significantLoss(Evaluation(3, true), Evaluation(8, true)))
         assertTrue(significantLoss(Evaluation(3, true), Evaluation(-2, true)))
     }
+
+    @Test fun ordinaryMovesAndTwoPlyUndoHaveCorrectAnimationFramesWithoutChangingHistory() {
+        val history = listOf("e2e4", "e7e5")
+        val forward = moveFrames(history.take(1), history).single()
+        assertEquals(listOf(PieceMotion(Square.E7, Square.E5, Piece.BLACK_PAWN)), forward.motions)
+        assertEquals(Piece.NONE, forward.pieces[Square.E7])
+        assertEquals(Piece.BLACK_PAWN, forward.pieces[Square.E5])
+        val undo = moveFrames(history, emptyList())
+        assertEquals(2, undo.size)
+        assertEquals(PieceMotion(Square.E5, Square.E7, Piece.BLACK_PAWN), undo[0].motions.single())
+        assertEquals(Piece.WHITE_PAWN, undo[0].pieces[Square.E4])
+        assertEquals(PieceMotion(Square.E4, Square.E2, Piece.WHITE_PAWN), undo[1].motions.single())
+        assertEquals(Piece.WHITE_PAWN, undo[1].pieces[Square.E2])
+        assertEquals(listOf("e2e4", "e7e5"), history)
+        assertThrows(IllegalArgumentException::class.java) {
+            moveFrames(history, listOf("d2d4"))
+        }
+    }
+
+    @Test fun castlingAnimatesBothPiecesInBothDirectionsAndOnBothWings() {
+        val kingSide = listOf("e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1")
+        val queenSide = listOf("d2d4", "d7d5", "b1c3", "b8c6", "c1f4", "c8f5", "d1d2", "d8d7", "e1c1")
+        for ((moves, rookFrom, rookTo) in listOf(
+            Triple(kingSide, Square.H1, Square.F1),
+            Triple(queenSide, Square.A1, Square.D1)
+        )) {
+            val paths = moveFrames(moves.dropLast(1), moves).single().motions
+            assertEquals(2, paths.size)
+            assertEquals(Piece.WHITE_KING, paths[0].piece)
+            assertEquals(PieceMotion(rookFrom, rookTo, Piece.WHITE_ROOK), paths[1])
+            val reverse = moveFrames(moves, moves.dropLast(1)).single().motions
+            assertEquals(paths.map { PieceMotion(it.to, it.from, it.piece) }, reverse)
+        }
+    }
+
+    @Test fun capturesEnPassantAndPromotionsUseTheCorrectAnimationPiecesAndRestoredBoards() {
+        val enPassant = listOf("e2e4", "a7a6", "e4e5", "d7d5", "e5d6")
+        val capture = moveFrames(enPassant.dropLast(1), enPassant).single()
+        assertEquals(PieceMotion(Square.E5, Square.D6, Piece.WHITE_PAWN), capture.motions.single())
+        assertEquals(Piece.NONE, capture.pieces[Square.D5])
+        val undo = moveFrames(enPassant, enPassant.dropLast(1)).single()
+        assertEquals(Piece.BLACK_PAWN, undo.pieces[Square.D5])
+        val promotion = listOf("a2a4", "h7h5", "a4a5", "h5h4", "a5a6", "h4h3", "a6b7", "h3g2", "b7a8q")
+        val promoted = moveFrames(promotion.dropLast(1), promotion).single()
+        assertEquals(PieceMotion(Square.B7, Square.A8, Piece.WHITE_PAWN), promoted.motions.single())
+        assertEquals(Piece.WHITE_QUEEN, promoted.pieces[Square.A8])
+        val unpromoted = moveFrames(promotion, promotion.dropLast(1)).single()
+        assertEquals(PieceMotion(Square.A8, Square.B7, Piece.WHITE_QUEEN), unpromoted.motions.single())
+        assertEquals(Piece.BLACK_ROOK, unpromoted.pieces[Square.A8])
+        assertEquals(Piece.WHITE_PAWN, unpromoted.pieces[Square.B7])
+    }
 }
 

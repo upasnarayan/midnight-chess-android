@@ -37,6 +37,8 @@ class ChessViewModel @JvmOverloads constructor(
     var message by mutableStateOf("Select Suggest move for a Stockfish recommendation."); private set
     var error by mutableStateOf<String?>(null); private set
     var resetWhite by mutableStateOf(true)
+    var boardMotion by mutableStateOf<BoardMotion?>(null); private set
+    private var motionId = 0L
     private val engine = Stockfish(application)
     private val preferences by lazy { application.getSharedPreferences("midnight-chess", 0) }
     private val saves = Channel<SavedState>(Channel.UNLIMITED)
@@ -75,6 +77,12 @@ class ChessViewModel @JvmOverloads constructor(
     }
     private fun save() { check(saves.trySend(state).isSuccess) { "Save queue is unavailable." } }
     fun dismissError() { error = null }
+    fun finishBoardMotion(id: Long) {
+        if (boardMotion?.id == id) boardMotion = null
+    }
+    private fun animateMove(previous: List<String>) {
+        boardMotion = BoardMotion(++motionId, moveFrames(previous, state.moves))
+    }
     private fun invalidateSearch() {
         generation++
         task?.cancel()
@@ -86,6 +94,7 @@ class ChessViewModel @JvmOverloads constructor(
     fun cancel() { invalidateSearch(); message = "Search cancelled. Your game has not changed." }
     fun newGame(computer: Boolean, white: Boolean, settings: EngineSettings) {
         invalidateSearch()
+        boardMotion = null
         message = "Select Suggest move for a Stockfish recommendation."
         promotion = emptyList()
         selected = null
@@ -101,7 +110,7 @@ class ChessViewModel @JvmOverloads constructor(
         save()
     }
     fun setHints(settings: HintSettings) { state = state.copy(hints = settings.validated()); save() }
-    fun flip() { state = state.copy(flipped = !state.flipped); save() }
+    fun flip() { boardMotion = null; state = state.copy(flipped = !state.flipped); save() }
     fun toggleLegalHints(value: Boolean) { state = state.copy(legalHints = value); save() }
     fun undo() {
         if (state.moves.isEmpty()) return
@@ -109,9 +118,11 @@ class ChessViewModel @JvmOverloads constructor(
         message = "Move undone."
         promotion = emptyList()
         selected = null
-        var moves = state.moves.dropLast(1)
+        val previous = state.moves
+        var moves = previous.dropLast(1)
         if (state.computer && moves.isNotEmpty() && (moves.size % 2 == 0) != state.humanWhite) moves = moves.dropLast(1)
         state = state.copy(moves = moves)
+        animateMove(previous)
         save()
         scheduleComputer()
     }
@@ -131,7 +142,9 @@ class ChessViewModel @JvmOverloads constructor(
         check(board.legalMoves().contains(move)) { "Illegal move." }
         invalidateSearch()
         message = "Select Suggest move for a Stockfish recommendation."
-        state = state.copy(moves = state.moves + move.uci())
+        val previous = state.moves
+        state = state.copy(moves = previous + move.uci())
+        animateMove(previous)
         selected = null
         error = null
         save()
@@ -171,6 +184,7 @@ class ChessViewModel @JvmOverloads constructor(
             if (token == generation && moves == state.moves) {
                 val move = board.legalMoves().find { it.uci() == result.move } ?: error("Stockfish returned an illegal move.")
                 state = state.copy(moves = moves + move.uci())
+                animateMove(moves)
                 message = "Computer played ${sanHistory(state.moves).last()}."
                 save()
             }
@@ -222,6 +236,7 @@ class ChessViewModel @JvmOverloads constructor(
     fun confirmReset() {
         val reset = mistake ?: return
         invalidateSearch()
+        boardMotion = null
         state = state.copy(moves = state.moves.take(reset.index))
         hint = reset.suggested
         selected = null
