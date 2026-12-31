@@ -153,6 +153,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                             }
                         } else {
                             val compact = maxHeight < 560.dp * LocalDensity.current.fontScale
+                            val availableWidth = maxWidth
                             var boardWidth by remember { mutableStateOf<Dp?>(null) }
                             Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -160,8 +161,8 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                                 GameStatus(vm)
                                 FittedBoard(vm, palette, Modifier.weight(1f, fill = false).fillMaxWidth(), compact,
                                     onBoardWidth = { boardWidth = it })
-                                if (compact) Box(Modifier.width(boardWidth ?: maxWidth)) { BoardLegend(palette) }
-                                MainActions(vm, { dialog = it }, modifier = Modifier.width(boardWidth ?: maxWidth))
+                                if (compact) Box(Modifier.width(boardWidth ?: availableWidth)) { BoardLegend(palette) }
+                                MainActions(vm, { dialog = it }, modifier = Modifier.width(boardWidth ?: availableWidth))
                             }
                         }
                     }
