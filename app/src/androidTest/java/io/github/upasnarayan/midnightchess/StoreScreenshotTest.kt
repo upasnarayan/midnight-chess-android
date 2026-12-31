@@ -1,10 +1,12 @@
 package io.github.upasnarayan.midnightchess
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.graphics.toArgb
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -58,13 +60,36 @@ class StoreScreenshotTest {
                     for (label in listOf("Theme", "About", "New game", "Training")) {
                         compose.onNodeWithText(label).assertExists()
                     }
-                    val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+                    compose.mainClock.advanceTimeBy(100)
+                    instrumentation.waitForIdleSync()
+                    SystemClock.sleep(300)
+                    val board = compose.onNodeWithTag("chessboard").fetchSemanticsNode().boundsInWindow
+                    var rendered: Bitmap? = null
+                    val palette = boardPalette(vm.state.theme)
+                    compose.waitUntil(10000) {
+                        val candidate = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+                        val ready = if (name.startsWith("01") || name.startsWith("02")) {
+                            var light = 0
+                            var dark = 0
+                            for (y in board.top.toInt() until board.bottom.toInt() step 12) {
+                                for (x in board.left.toInt() until board.right.toInt() step 12) {
+                                    when (candidate.getPixel(x, y)) {
+                                        palette.light.toArgb() -> light++
+                                        palette.dark.toArgb() -> dark++
+                                    }
+                                }
+                            }
+                            light > 50 && dark > 50
+                        } else true
+                        if (ready) rendered = candidate else candidate.recycle()
+                        ready
+                    }
+                    val bitmap = checkNotNull(rendered)
                     assertEquals(width, bitmap.width)
                     assertEquals(height, bitmap.height)
                     val file = File(output, "$device/$name.png")
                     check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
                     file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-                    val board = compose.onNodeWithTag("chessboard").fetchSemanticsNode().boundsInWindow
                     captures.put(JSONObject().put("file", "$device/$name.png")
                         .put("width", width).put("height", height).put("densityDpi", density)
                         .put("board", JSONObject().put("left", board.left).put("top", board.top)
