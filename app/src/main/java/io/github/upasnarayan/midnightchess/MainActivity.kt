@@ -160,7 +160,7 @@ private fun SpacedPortraitContent(
         val legend = measured[5]
         val actions = measured[6]
         val viewport = height.roundToPx()
-        val gap = (if (edgePadding <= 4.dp) 2.dp else 4.dp).roundToPx()
+        val gap = (if (edgePadding <= 4.dp) 1.dp else 4.dp).roundToPx()
         val gapCount = if (bottomEdge) 6 else 4
         val elements = measured.sumOf { it.height }
         val edges = if (bottomEdge) 2 else 1
@@ -196,22 +196,24 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
             val side = minOf(maxWidth - baseRail - 24.dp, maxHeight - 16.dp).coerceAtLeast(1.dp)
             val rail = minOf(280.dp, maxWidth - side - 24.dp).coerceAtLeast(baseRail)
             val compact = side < 500.dp * fontScale
+            val shortRail = maxHeight < 400.dp
             Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(rail).height(side).testTag("left-controls"),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.testTag("opponent-label")) { PlayerLabel(top, vm) }
+                    verticalArrangement = Arrangement.spacedBy(if (shortRail) 2.dp else 4.dp)) {
+                    Box(Modifier.testTag("opponent-label")) { PlayerLabel(top, vm, tight = shortRail) }
                     Column(Modifier.weight(1f).fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            GameHeader(showDialog, Modifier.fillMaxWidth(), compact = true)
-                            GameStatus(vm)
+                        verticalArrangement = Arrangement.spacedBy(if (shortRail) 2.dp else 4.dp, Alignment.CenterVertically)) {
+                        if (!shortRail) {
+                            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                                GameHeader(showDialog, Modifier.fillMaxWidth(), compact = true)
+                            }
                         }
+                        GameStatus(vm)
                         CompactActions(vm, showDialog)
                         if (!compact) BoardLegend(palette)
                     }
-                    Box(Modifier.testTag("player-label")) { PlayerLabel(top.flip(), vm) }
+                    Box(Modifier.testTag("player-label")) { PlayerLabel(top.flip(), vm, tight = shortRail) }
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(side).testTag("fitted-board-region")) {
@@ -225,8 +227,8 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
             SpacedPortrait(maxHeight, compact, dense,
                 header = { GameHeader(showDialog, Modifier.fillMaxWidth(), compact, dense) },
                 status = { GameStatus(vm) },
-                opponent = { PlayerLabel(top, vm) },
-                player = { PlayerLabel(top.flip(), vm) },
+                opponent = { PlayerLabel(top, vm, tight = dense) },
+                player = { PlayerLabel(top.flip(), vm, tight = dense) },
                 legend = { if (!compact) BoardLegend(palette) },
                 actions = { CompactActions(vm, showDialog) },
                 board = { BoardArea(vm, palette, Modifier.size(side), compact = true) })
@@ -281,7 +283,9 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                     LoadingContent()
                 }
             } else {
-                Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("game-screen")) {
+                Column(Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                    .testTag("game-screen")) {
                     BoardFirstScreen(vm, palette) { dialog = it }
                 }
             }
@@ -360,7 +364,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
 @Composable
 private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false,
     dense: Boolean = false) {
-    Row(modifier.heightIn(min = if (dense) 32.dp else if (compact) 40.dp else 48.dp).testTag("game-header"),
+    Row(modifier.heightIn(min = if (dense) 28.dp else if (compact) 40.dp else 48.dp).testTag("game-header"),
         verticalAlignment = Alignment.CenterVertically) {
         val colors = MaterialTheme.colorScheme
         Row(Modifier.weight(1f).padding(end = 8.dp).testTag("header-brand"),
@@ -379,7 +383,7 @@ private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifi
             }, modifier = Modifier.weight(1f).testTag("brand-wordmark").semantics { heading() },
                 style = TextStyle(color = colors.onSurface, fontFamily = FontFamily.SansSerif, letterSpacing = (-.7).sp),
                 maxLines = 1, softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = if (dense) 20.sp else 23.sp, stepSize = .5.sp))
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = if (dense) 18.sp else 23.sp, stepSize = .5.sp))
         }
         if (!compact) {
             TextButton(onClick = { showDialog("theme") }) { Text("Theme") }
@@ -483,6 +487,19 @@ private fun GameStatus(vm: ChessViewModel) {
         } else reveal = 1f
     }
     val visibleReveal = if (gameOver && !previouslyFinished && animations) 0f else reveal
+    val hint = vm.hint?.takeIf { vm.busy == null && !gameOver }
+    val san = remember(vm.state.moves, hint) { hint?.let { sanHistory(vm.state.moves + it).last() } }
+    val statusText = vm.busy ?: board.resultLabel(vm.state.computer, vm.state.humanWhite)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fullHint = san?.let { "Suggested: $it" }
+    val needsShortHint = fullHint != null && with(density) {
+        measurer.measure(statusText, style = MaterialTheme.typography.titleSmall).size.width +
+            measurer.measure(fullHint, style = MaterialTheme.typography.bodySmall).size.width + 8.dp.toPx() > maxWidth.toPx()
+    }
+    val shownStatus = if (needsShortHint && board.isKingAttacked && vm.busy == null && !gameOver)
+        "${board.sideToMove.label()} · Check" else statusText
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).testTag("game-status")
         .clip(RoundedCornerShape(6.dp))
         .background(if (finished) Color(0xffadb4af) else Color.Transparent)
@@ -492,17 +509,20 @@ private fun GameStatus(vm: ChessViewModel) {
         }
         .padding(horizontal = if (finished) 8.dp else 0.dp)
         .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically) {
-            Text(vm.busy ?: board.resultLabel(vm.state.computer, vm.state.humanWhite), Modifier.weight(1f),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(shownStatus, Modifier.weight(1f).testTag("turn-status-label")
+                .semantics { contentDescription = statusText },
                 color = if (finished) Color(0xff141817) else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleSmall, maxLines = if (finished) 1 else 2,
+                style = MaterialTheme.typography.titleSmall, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
-            vm.hint?.takeIf { vm.busy == null && !finished }?.let { hint ->
-                val san = remember(vm.state.moves, hint) { sanHistory(vm.state.moves + hint).last() }
-                Text("Suggested: $san",
+            if (san != null) {
+                Text(if (needsShortHint) "Hint: $san" else "Suggested: $san",
+                    Modifier.widthIn(max = maxWidth * .45f).testTag("hint-status")
+                        .semantics { contentDescription = "Suggested move: $san" },
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (vm.busy == null && vm.computerTurn) TextButton(onClick = vm::scheduleComputer) { Text("Retry move") }
+    }
     }
 }
 
@@ -803,13 +823,13 @@ private fun BoardLegend(palette: BoardPalette) {
 }
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun PlayerLabel(side: Side, vm: ChessViewModel) {
+private fun PlayerLabel(side: Side, vm: ChessViewModel, tight: Boolean = false) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
     val name = if (computer) "Computer" else if (vm.state.computer) "You" else "${side.label()} player"
     val captured = remember(vm.state.moves, side) { vm.board.capturedBy(side) }
     val captureDescription = "${side.label()} captured: ${captured.joinToString { it.description() }}"
     val palette = remember(vm.state.theme) { boardPalette(vm.state.theme) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tight) 0.dp else 2.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)

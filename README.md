@@ -52,6 +52,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   Compact portrait actions stay pinned outside the scrollable board region.
   Player strips align to the portrait board edges or the landscape board's
   top and bottom in the rail.
+  Short landscape rails omit the decorative wordmark so turn/result text and
+  primary actions remain fully visible. Larger rails retain the wordmark.
 - Website-style header branding: a rounded knight badge and a single-line
   **midnight**chess. wordmark that sizes to the available space. The badge and
   dot use the selected theme accent, including custom RGB colors, while the
