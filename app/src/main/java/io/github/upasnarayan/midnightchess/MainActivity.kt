@@ -109,7 +109,7 @@ private fun SpacedPortrait(
     actions: @Composable () -> Unit,
     board: @Composable () -> Unit
 ) {
-    Layout(Modifier.fillMaxSize().padding(horizontal = 8.dp).verticalScroll(rememberScrollState())
+    Layout(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp).verticalScroll(rememberScrollState())
         .testTag("portrait-content"), content = {
         Box { header() }
         Box { status() }

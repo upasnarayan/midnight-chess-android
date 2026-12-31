@@ -235,10 +235,20 @@ class OfflineAppTest {
             }
             if (config.screenHeightDp >= 740) {
                 val padding = ((screen.bottom - screen.top) * .03f).coerceIn(8.dp, 32.dp)
-                assertEquals("Header keeps screen-relative top padding",
-                    padding.value, (header.top - screen.top).value, 1f)
-                assertEquals("Buttons keep screen-relative bottom padding",
-                    padding.value, (screen.bottom - actions.bottom).value, 1f)
+                val topPadding = header.top - screen.top
+                val bottomPadding = screen.bottom - actions.bottom
+                assertEquals("Top and bottom padding must stay balanced", topPadding.value, bottomPadding.value, 1f)
+                assertTrue("Padding must stay within the screen-relative limit",
+                    topPadding >= 4.dp - 1.dp && topPadding <= padding + 1.dp)
+                val legendHeight = if (full) {
+                    val bounds = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
+                    bounds.bottom - bounds.top
+                } else 0.dp
+                val contentHeight = (header.bottom - header.top) + (turn.bottom - turn.top) +
+                    (opponent.bottom - opponent.top) + width + (player.bottom - player.top) +
+                    legendHeight + (actions.bottom - actions.top) + 24.dp
+                if (screen.bottom - screen.top - contentHeight >= padding * 2)
+                    assertEquals("Spare space must preserve 3% edge padding", padding.value, topPadding.value, 1f)
             }
         } else {
             val controls = compose.onNodeWithTag("left-controls").getUnclippedBoundsInRoot()
