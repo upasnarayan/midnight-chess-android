@@ -198,7 +198,8 @@ class OfflineAppTest {
                 "size=${it.size}, paragraph=${it.multiParagraph.width}x${it.multiParagraph.height}, lines=${it.lineCount}"
             }}, visible=${widthPx}x$heightPx", complete)
             if (label in listOf("Undo", "Suggest", "Options")) {
-                assertTrue("Short action labels must not split across lines", layouts.all { it.lineCount == 1 })
+                assertTrue("Short action '$label' must not split across lines: ${layouts.map { it.size to it.layoutInput.style.fontSize }}",
+                    layouts.all { it.lineCount == 1 })
             }
         }
         val board = compose.onNodeWithTag("chessboard").assertIsDisplayed().getUnclippedBoundsInRoot()
