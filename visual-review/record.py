@@ -120,6 +120,14 @@ def main():
         for application_id in (PACKAGE, f"{PACKAGE}.test"):
             if not adb("shell", "pm", "path", application_id).startswith("package:"):
                 raise RuntimeError(f"Gradle did not install {application_id}")
+        warmup = adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+        for foreground in ("app", "launcher"):
+            warmup += "\n" + run("adb", "shell", "uiautomator", "dump",
+                                 "/sdcard/Download/midnight-visual-warmup.xml", timeout=30)
+            if foreground == "app":
+                adb("shell", "am", "force-stop", PACKAGE)
+                adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        (output / "logs" / "display-warmup.txt").write_text(warmup + "\n")
         for chapter in CHAPTERS:
             entry = {"id": chapter, "status": "failed", "steps": []}
             manifest["chapters"].append(entry)

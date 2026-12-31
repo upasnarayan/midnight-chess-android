@@ -25,6 +25,9 @@ training help, reset confirmation and final boards. Loading uses the real app
 with background restoration held by the test, not a mock loading screen or a
 production startup delay. Screenshots cannot demonstrate animation quality;
 native frame-clock tests retain that responsibility.
+After display/font configuration changes, setup warms up the app and launcher
+and waits for accessibility idle before the first captured chapter. This lets
+the emulator's tablet taskbar/navigation layout settle without adding an app delay.
 
 ## Proposed review matrix
 
