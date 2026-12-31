@@ -8,8 +8,12 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 
 - Play the computer or another person on the same device. No accounts or server.
 - Stockfish only, without an engine selector or custom weakening.
-- Default opponent: Skill 0, Elo limiter enabled at 1320, 600 ms per move.
+- Default opponent: Skill Level 0, Elo limiter off, 600 ms per move. New game has
+  a native Skill Level slider from 0 to 20 without estimated Elo labels.
 - Advanced controls for native Skill Level, Elo limiting, Elo target, and time.
+  Advanced starts in Skill Level mode; checking **Use Elo instead of skill level**
+  enables the precise Elo field and disables Skill Level. Existing saved games
+  retain their actual settings; changing the slider does not affect training strength.
 - Legal moves, check/draw detection, castling, en passant, four promotions,
   undo, board flip, legal-destination hints, and PGN sharing.
 - Pieces animate over 480 ms, matching the website, for human/computer moves and
@@ -37,6 +41,10 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
 - Visible top-right close controls on every settings/game dialog.
 - Dialog action labels are centered, paired controls share equal dimensions,
   and standalone actions span the content width with consistent padding.
+  Dialogs use 90% of available width (up to 600dp), reducing phone side margins
+  to about half their former size while retaining scrolling and close controls.
+  Their maximum height also halves the spare vertical margins relative to the
+  former 650dp limit; short dialogs still wrap their content rather than stretch.
 - A screen-fitting board with always-visible New game, Training, History,
   Suggest move, Undo move, and Flip board entry buttons. Theme and About stay
   in the header. Landscape places the action panel beside the board.

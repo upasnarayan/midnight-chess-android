@@ -10,7 +10,7 @@ import com.github.bhlangonijr.chesslib.move.MoveList
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class EngineSettings(val skill: Int = 0, val limitStrength: Boolean = true, val elo: Int = 1320, val time: Int = 600) {
+data class EngineSettings(val skill: Int = 0, val limitStrength: Boolean = false, val elo: Int = 1320, val time: Int = 600) {
     fun validated() = apply {
         require(skill in 0..20 && elo in 1320..3190 && time in 100..5000) { "Invalid Stockfish settings." }
     }

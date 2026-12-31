@@ -69,6 +69,7 @@ import java.io.IOException
 import android.content.ActivityNotFoundException
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.bhlangonijr.chesslib.Piece
@@ -708,21 +709,28 @@ private fun MoveHistory(vm: ChessViewModel, share: () -> Unit) {
 @Composable
 fun AppDialog(title: String, onClose: () -> Unit, footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit) {
-    Dialog(onDismissRequest = onClose) {
-        Surface(modifier = Modifier.testTag("dialog-$title"), shape = RoundedCornerShape(18.dp), tonalElevation = 4.dp) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 650.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Close $title" }) {
-                        Text("\u00d7", fontSize = 28.sp)
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val heightLimit = (maxHeight + minOf(650.dp, maxHeight * .9f)) / 2
+            Surface(
+                modifier = Modifier.width(minOf(maxWidth * .9f, 600.dp)).heightIn(max = heightLimit)
+                    .testTag("dialog-$title"),
+                shape = RoundedCornerShape(18.dp), tonalElevation = 4.dp
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Close $title" }) {
+                            Text("\u00d7", fontSize = 28.sp)
+                        }
                     }
-                }
-                Column(Modifier.weight(1f, fill = false).testTag("dialog-body-$title")
-                    .verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-                if (footer != null) Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) {
-                    footer()
+                    Column(Modifier.weight(1f, fill = false).testTag("dialog-body-$title")
+                        .verticalScroll(rememberScrollState()).padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+                    if (footer != null) Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)) {
+                        footer()
+                    }
                 }
             }
         }
@@ -771,10 +779,10 @@ private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
     var computer by rememberSaveable { mutableStateOf(vm.state.computer) }
     var white by rememberSaveable { mutableStateOf(vm.state.humanWhite) }
     var advanced by rememberSaveable { mutableStateOf(false) }
-    var skill by rememberSaveable { mutableStateOf(vm.state.engine.skill.toString()) }
+    var skill by rememberSaveable { mutableStateOf("0") }
     var time by rememberSaveable { mutableStateOf(vm.state.engine.time.toString()) }
     var elo by rememberSaveable { mutableStateOf(vm.state.engine.elo.toString()) }
-    var limited by rememberSaveable { mutableStateOf(vm.state.engine.limitStrength) }
+    var limited by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     AppDialog("Start a new game", onClose) {
         Text("Starting a new game replaces your current board.")
@@ -783,21 +791,34 @@ private fun NewGameDialog(vm: ChessViewModel, onClose: () -> Unit) {
             Text("Your pieces")
             DialogChoices("White", "Black", !white, { white = !it })
             Text("Difficulty")
-            DialogChoices("Default", "Advanced", advanced, { advanced = it })
+            Text("Skill level: ${skill.toIntOrNull() ?: 0}")
+            Slider(value = skill.toFloatOrNull()?.coerceIn(0f, 20f) ?: 0f, valueRange = 0f..20f, steps = 19,
+                enabled = !advanced || !limited, onValueChange = { skill = it.roundToInt().toString() },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Computer skill level" })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("0 · Lowest", style = MaterialTheme.typography.bodySmall)
+                Text("20 · Full strength", style = MaterialTheme.typography.bodySmall)
+            }
+            DialogChoices("Default", "Advanced", advanced, {
+                advanced = it
+                if (!it) { skill = "0"; limited = false }
+            })
             if (advanced) {
                 NumberField("Search time (100 to 5000 ms)", time, { time = it })
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(limited, { limited = it })
-                    Text("UCI_LimitStrength")
+                    Checkbox(limited, { limited = it }, modifier = Modifier.semantics {
+                        contentDescription = "Use Elo instead of skill level"
+                    })
+                    Text("Use Elo instead of skill level")
                 }
                 NumberField("UCI_Elo (1320 to 3190)", elo, { elo = it }, limited)
                 NumberField("Skill Level (0 to 20)", skill, { skill = it }, !limited)
                 Text("Elo limiting overrides Skill Level. Rating targets are approximate. Search time is not a rating.")
-            } else Text("Stockfish's lowest supported rating target: 1320 Elo, with 600 ms per move. It can still be challenging.")
+            } else Text("Uses native Stockfish Skill Level with 600 ms per move. Level 0 can still be challenging. Levels are not guaranteed Elo ratings.")
         } else Text("Both players share this device. Online multiplayer is not included.")
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         DialogAction("Start game", onClick = {
-            val settings = if (!computer) vm.state.engine else if (!advanced) EngineSettings() else {
+            val settings = if (!computer) vm.state.engine else if (!advanced) EngineSettings(skill = skill.toInt()) else {
                 val parsedTime = time.toIntOrNull()
                 val parsedSkill = if (limited) vm.state.engine.skill else skill.toIntOrNull()
                 val parsedElo = if (limited) elo.toIntOrNull() else vm.state.engine.elo

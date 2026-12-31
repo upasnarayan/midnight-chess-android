@@ -34,6 +34,9 @@ class GameTest {
         val restored = Json.decodeFromString<SavedState>(Json.encodeToString(saved)).validated()
         assertEquals(saved, restored)
         assertTrue(replay(restored.moves).isRepetition)
+        val existingEloSave = saved.copy(engine = EngineSettings(0, true, 1500, 600))
+        assertTrue(Json.decodeFromString<SavedState>(Json.encodeToString(existingEloSave)).validated().engine.limitStrength)
+        assertFalse(EngineSettings().limitStrength)
     }
 
     @Test fun invalidSettingsAndHistoriesAreRejected() {

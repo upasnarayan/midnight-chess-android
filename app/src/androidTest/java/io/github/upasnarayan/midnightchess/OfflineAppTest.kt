@@ -34,7 +34,7 @@ class OfflineAppTest {
         val mate = engine.search(mateMoves, EngineSettings(20, false, 1320, 600), 12)
         assertEquals("d8h4", mate.move)
         assertTrue(replay(mateMoves + mate.move).isMated)
-        val limited = engine.search(emptyList(), EngineSettings(), 0)
+        val limited = engine.search(emptyList(), EngineSettings(limitStrength = true), 0)
         assertTrue(replay(emptyList()).legalMoves().any { it.uci() == limited.move })
     }
 
@@ -473,6 +473,17 @@ class OfflineAppTest {
                 kotlin.math.abs((body.right - button.right - 20.dp).value) <= 1f)
     }
 
+    private fun assertWiderDialogFits(title: String) {
+        val dialog = compose.onNodeWithTag("dialog-$title").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val screenWidth = compose.activity.resources.configuration.screenWidthDp.dp
+        val expected = minOf(screenWidth * .9f, 600.dp)
+        assertTrue("Dialog '$title' must use the wider responsive size",
+            kotlin.math.abs(((dialog.right - dialog.left) - expected).value) <= 2f)
+        assertTrue("Dialog '$title' must retain balanced screen margins",
+            kotlin.math.abs(((dialog.left + dialog.right) / 2 - screenWidth / 2).value) <= 2f)
+        compose.onNodeWithContentDescription("Close $title").assertIsDisplayed()
+    }
+
     @Test fun dialogButtonsHaveCenteredLabelsAndConsistentDimensionsAcrossPhoneSizes() {
         compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
         val density = compose.activity.resources.displayMetrics.density
@@ -489,15 +500,18 @@ class OfflineAppTest {
                 }
                 compose.waitForIdle()
                 compose.onNodeWithText("Training").performClick()
+                assertWiderDialogFits("Training tools")
                 assertEqualButtonPair("Suggest move", "Reset to last good move")
                 assertFullWidthDialogAction("Suggestion settings", "Training tools")
                 assertFullWidthDialogAction("How reset works", "Training tools")
                 dialogNode("Suggestion settings").performScrollTo().performClick()
+                assertWiderDialogFits("Suggestion settings")
                 assertEqualButtonPair("Default", "Advanced")
                 assertFullWidthDialogAction("Apply settings", "Suggestion settings")
                 compose.onNodeWithContentDescription("Close Suggestion settings").performClick()
                 compose.onNodeWithContentDescription("Close Training tools").performClick()
                 compose.onNodeWithText("New game").performClick()
+                assertWiderDialogFits("Start a new game")
                 assertEqualButtonPair("Computer", "Local")
                 dialogNode("Computer").performScrollTo().performClick()
                 assertEqualButtonPair("White", "Black")
@@ -505,14 +519,17 @@ class OfflineAppTest {
                 assertFullWidthDialogAction("Start game", "Start a new game")
                 compose.onNodeWithContentDescription("Close Start a new game").performClick()
                 compose.onNodeWithText("Theme").performClick()
+                assertWiderDialogFits("Color theme")
                 for (pair in listOf("Green" to "Blue", "Rose" to "Amber")) {
                     assertEqualButtonPair(pair.first, pair.second, hasSwatch = true)
                 }
                 compose.onNodeWithContentDescription("Close Color theme").performClick()
                 compose.onNodeWithText("About").performClick()
+                assertWiderDialogFits("About Midnight Chess")
                 assertFullWidthDialogAction("Read licenses", "About Midnight Chess")
                 compose.onNodeWithContentDescription("Close About Midnight Chess").performClick()
                 compose.onNodeWithText("History").performClick()
+                assertWiderDialogFits("Move history")
                 assertFullWidthDialogAction("Share PGN", "Move history")
                 compose.onNodeWithContentDescription("Close Move history").performClick()
             }
@@ -571,6 +588,65 @@ class OfflineAppTest {
         assertEquals("content", uri!!.scheme)
         val actual = checkNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { it.readText() }
         assertEquals(pgn, actual)
+    }
+
+    @Test fun difficultySliderUsesNativeSkillAndAdvancedEloIsExplicitlyOptIn() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
+        compose.onNodeWithText("New game").performClick()
+        dialogNode("Computer").performClick()
+        compose.onNodeWithContentDescription("Computer skill level").performScrollTo().performSemanticsAction(
+            SemanticsActions.SetProgress) { it(7f) }
+        dialogNode("Start game").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(EngineSettings(skill = 7), vm.state.engine)
+            assertFalse(vm.state.engine.limitStrength)
+        }
+        compose.onNodeWithText("New game").performClick()
+        dialogNode("Advanced").performScrollTo().performClick()
+        val checkbox = compose.onNodeWithContentDescription("Use Elo instead of skill level")
+        checkbox.assertIsOff()
+        compose.onNode(hasSetTextAction() and hasText("Skill Level (0 to 20)")).assertIsEnabled()
+        compose.onNode(hasSetTextAction() and hasText("UCI_Elo (1320 to 3190)")).assertIsNotEnabled()
+        checkbox.performScrollTo().performClick()
+        checkbox.assertIsOn()
+        compose.onNodeWithContentDescription("Computer skill level").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction() and hasText("Skill Level (0 to 20)")).assertIsNotEnabled()
+        compose.onNode(hasSetTextAction() and hasText("UCI_Elo (1320 to 3190)"))
+            .performScrollTo().performTextReplacement("1600")
+        compose.onNode(hasSetTextAction() and hasText("Search time (100 to 5000 ms)"))
+            .performScrollTo().performTextReplacement("250")
+        dialogNode("Start game").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertTrue(vm.state.engine.limitStrength)
+            assertEquals(1600, vm.state.engine.elo)
+            assertEquals(250, vm.state.engine.time)
+            assertEquals(HintSettings(), vm.state.hints)
+            vm.newGame(false, true, EngineSettings())
+        }
+    }
+
+    @Test fun longDialogsUseAdditionalHeightOnTallPhonesWithoutHidingTheirCloseButton() {
+        compose.waitUntil(10000) { compose.onAllNodesWithText("About").fetchSemanticsNodes().isNotEmpty() }
+        val density = compose.activity.resources.displayMetrics.density
+        try {
+            shell("wm size ${(411 * density).toInt()}x${(891 * density).toInt()}")
+            compose.waitUntil(10000) { compose.activity.resources.configuration.screenHeightDp >= 880 }
+            compose.waitForIdle()
+            compose.onNodeWithText("About").performClick()
+            dialogNode("Read licenses").performScrollTo().performClick()
+            val dialog = compose.onNodeWithTag("dialog-About Midnight Chess").getUnclippedBoundsInRoot()
+            assertTrue("Long dialogs must be allowed past the former 650dp height cap",
+                dialog.bottom - dialog.top > 650.dp)
+            assertWiderDialogFits("About Midnight Chess")
+            val close = compose.onNodeWithContentDescription("Close About Midnight Chess")
+                .assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue(close.top >= dialog.top && close.bottom <= dialog.bottom)
+            compose.onNodeWithTag("dialog-body-About Midnight Chess").performTouchInput { swipeUp() }
+            compose.onNodeWithContentDescription("Close About Midnight Chess").assertIsDisplayed().performClick()
+        } finally { shell("wm size reset") }
     }
 
     @Test fun unconfirmedGameAndSuggestionChoicesSurviveActivityRecreation() {
