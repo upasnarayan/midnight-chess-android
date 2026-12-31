@@ -257,6 +257,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 "about" -> AppDialog("About Midnight Chess", { dialog = null }) {
                     Text("Native Android chess. Play locally or against the computer and train offline.")
                     Text("Version ${BuildConfig.VERSION_NAME}. No accounts, ads, analytics, or internet permission.")
+                    DialogAction("Privacy policy", outlined = true, onClick = { dialog = "privacy" })
                     Text("Stockfish 19 Lite (Stockfish.js 19.0.2 native build): GPLv3. Chesslib 1.3.7: Apache 2.0. App source: GPLv3.")
                     SelectionText("https://github.com/upasnarayan/midnight-chess-android")
                     Text("Licenses and corresponding source instructions are bundled with the app.")
@@ -267,6 +268,12 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                             "\n\n" + context.assets.open("CHESSLIB-APACHE-2.0.txt").bufferedReader().use { it.readText() }
                     })
                     licenses?.let { SelectionText(it) }
+                }
+                "privacy" -> AppDialog("Privacy policy", { dialog = "about" }) {
+                    val policy = remember(context) {
+                        context.assets.open("privacy-policy.txt").bufferedReader().use { it.readText() }
+                    }
+                    policy.trim().split("\n\n").forEach { SelectionText(it) }
                 }
             }
             if (vm.promotion.isNotEmpty()) AppDialog("Promote pawn", vm::cancelPromotion) {

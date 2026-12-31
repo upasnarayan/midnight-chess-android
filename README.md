@@ -159,6 +159,15 @@ Play App Signing, choose a release version, test on real devices, prepare store
 assets/support details, and complete current Play Console policy declarations.
 The app is not automatically published to Google Play by CI.
 
+The Android privacy policy is bundled for offline reading under **About →
+Privacy policy** and published at
+https://upasnarayan.github.io/midnight-chess/android-privacy.html for Play Console.
+It covers local retention/deletion, user-directed PGN exports, the absence of
+developer-operated telemetry, and a public privacy contact. Keep the bundled
+policy and hosted page consistent when data handling changes. This policy
+applies to Android, not the separate browser game. The owner must still review
+Data safety, audience/content rating, export declarations, and final signing.
+
 Native libraries use a recent NDK and 16 KB ELF page alignment. Validate the
 release bundle and test it on required Android/device configurations before
 submitting to Play. This initial version is a test build, not a Play-ready claim.

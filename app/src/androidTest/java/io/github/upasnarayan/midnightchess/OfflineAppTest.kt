@@ -559,6 +559,7 @@ class OfflineAppTest {
                 compose.onNodeWithContentDescription("Close Color theme").performClick()
                 compose.onNodeWithText("About").performClick()
                 assertWiderDialogFits("About Midnight Chess")
+                assertFullWidthDialogAction("Privacy policy", "About Midnight Chess")
                 assertFullWidthDialogAction("Read licenses", "About Midnight Chess")
                 compose.onNodeWithContentDescription("Close About Midnight Chess").performClick()
                 compose.onNodeWithText("History").performClick()
@@ -621,6 +622,38 @@ class OfflineAppTest {
         assertEquals("content", uri!!.scheme)
         val actual = checkNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { it.readText() }
         assertEquals(pgn, actual)
+    }
+
+    @Test fun privacyPolicyIsReadableOfflineAndReturnsToAboutWithoutChangingTheGame() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle {
+            vm.newGame(false, true, EngineSettings())
+            vm.tap(Square.E2)
+            vm.tap(Square.E4)
+        }
+        val original = vm.state
+        compose.onNodeWithText("About").performClick()
+        dialogNode("Privacy policy").performScrollTo().performClick()
+        assertWiderDialogFits("Privacy policy")
+        compose.onNodeWithText("The app does not collect or transmit", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithContentDescription("Close Privacy policy").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Copies you have shared or saved elsewhere", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Public policy: https://", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close Privacy policy").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Close About Midnight Chess").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("chessboard").assertIsDisplayed()
+        compose.runOnIdle {
+            val restored = ViewModelProvider(compose.activity)[ChessViewModel::class.java]
+            assertEquals(original, restored.state)
+        }
     }
 
     @Test fun difficultySliderUsesNativeSkillAndAdvancedEloIsExplicitlyOptIn() {

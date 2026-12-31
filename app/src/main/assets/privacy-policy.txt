@@ -1,0 +1,41 @@
+Midnight Chess Android privacy policy
+
+Effective date: December 31, 2026
+
+Scope and contact
+
+This policy applies to the native Midnight Chess Android app, package io.github.upasnarayan.midnightchess, published by the Midnight Chess developer. It does not cover the separate browser game. For privacy questions, contact upasnarayan@gmail.com.
+
+Data collection
+
+The app does not collect or transmit personal information, device identifiers, location, usage analytics, advertising data, or crash reports to the developer. It has no accounts, ads, analytics SDKs, or internet permission. Chess rules and Stockfish analysis run on your device.
+
+Local storage
+
+The app stores your current game, move history, engine settings, training settings, and chosen theme in its private storage on your device. It also creates a cached PGN file when you choose Share PGN. This information is used to restore your game, preserve your preferences, and provide the sharing feature. The developer cannot access it remotely.
+
+Optional sharing
+
+Only when you choose Share PGN does the app provide your game moves and generic game headers to the app you select in Android's sharing menu. The selected app receives temporary read access to the exported file and may save or transmit its contents under its own privacy policy. Midnight Chess does not automatically upload games.
+
+Retention and deletion
+
+The saved game and preferences remain until replaced or you clear the app's storage or uninstall it. Starting a new game replaces the current saved game but does not clear your preferences. The cached PGN is replaced on the next export and may also be removed when Android clears the cache. Clearing app storage or uninstalling removes the app's private saved data and cached exports. Copies you have shared or saved elsewhere must be deleted separately in the receiving app or location.
+
+Security and backups
+
+Data is kept in Android's app-private storage, and PGN sharing uses a temporary read-only content permission. The app disables Android cloud backup. Device manufacturers may handle device-to-device migration separately. Keep your device protected and choose sharing destinations carefully.
+
+Children
+
+The app has no accounts, advertising, or developer-operated data collection for any age group. If you believe personal information has been provided to the developer, contact the email above. This policy does not determine the app's Play Store target audience or age rating.
+
+External services
+
+If you email the developer, the email provider processes the message and the developer receives the details you choose to send to answer your request. Please do not send sensitive information. The public policy page is hosted on GitHub Pages; visiting it involves GitHub's normal website processing under its privacy statement. This does not add network access or telemetry to the Android app.
+
+Updates
+
+Changes to this policy will be published with an updated effective date on the public page and in an app update.
+
+Public policy: https://upasnarayan.github.io/midnight-chess/android-privacy.html
