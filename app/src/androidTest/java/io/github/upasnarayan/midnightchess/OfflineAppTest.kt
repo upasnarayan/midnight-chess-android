@@ -344,8 +344,11 @@ class OfflineAppTest {
         if (config.fontScale <= 1.01f && roomy) {
             assertFalse("Roomy phones and tablets must show all six buttons directly", condensed)
         }
+        // Rotation can move navigation to the right, leaving a narrower rail at the same logical size.
+        val wideLandscapeRail = !portrait &&
+            compose.onNodeWithTag("left-controls").getUnclippedBoundsInRoot().let { it.right - it.left >= 280.dp }
         if (portrait && config.screenWidthDp == 360 && config.screenHeightDp == 640 && config.fontScale <= 1.01f ||
-            !portrait && config.screenWidthDp == 568 && config.screenHeightDp == 320 && config.fontScale <= 1.31f) {
+            wideLandscapeRail && config.screenWidthDp == 568 && config.screenHeightDp == 320 && config.fontScale <= 1.31f) {
             assertFalse("Measured dense layouts must retain all six buttons", condensed)
         }
         android.util.Log.i("MidnightChessTest",
