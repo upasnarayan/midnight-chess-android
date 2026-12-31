@@ -299,6 +299,17 @@ class OfflineAppTest {
             assertMainControlsFit()
         }
         assertCapturedRows()
+        fun capturePlayerRows(filename: String) {
+            compose.mainClock.advanceTimeBy(600)
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            android.os.SystemClock.sleep(300)
+            val bitmap = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            saveValidationArtifact(filename, "image/png") {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+            bitmap.recycle()
+        }
+        capturePlayerRows("captured-pieces-portrait.png")
         val whiteBefore = compose.onNodeWithTag("captured-white").getUnclippedBoundsInRoot()
         val blackBefore = compose.onNodeWithTag("captured-black").getUnclippedBoundsInRoot()
         assertTrue(blackBefore.bottom < whiteBefore.top)
@@ -322,6 +333,7 @@ class OfflineAppTest {
                 config.screenWidthDp <= 330 && config.fontScale >= 1.29f
             }
             assertCapturedRows()
+            capturePlayerRows("captured-pieces-small-landscape.png")
             compose.activityRule.scenario.onActivity {
                 it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             }
