@@ -182,7 +182,8 @@ There is no production publication step.
 2. In Google Cloud, enable the **Google Play Android Developer API** and create
    a dedicated service account. No Google Cloud Owner/Editor role is needed just
    to publish to Play. Create its JSON key and keep it private.
-3. Invite that service-account email in Play Console **Users and permissions**.
+3. Invite that service-account email in Play Console **Manage account →
+   Users and permissions** (at developer-account level, outside the app).
    Grant access only to Midnight Chess with **View app information (read-only)**
    and **Release apps to testing tracks**. Add **Manage testing tracks and edit
    tester lists** only if Play reports that it is required. Do not grant
