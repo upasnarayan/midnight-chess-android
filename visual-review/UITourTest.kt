@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.Square
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -26,8 +27,19 @@ class UITourTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val chapter = checkNotNull(InstrumentationRegistry.getArguments().getString("tourChapter"))
-    private val events = JSONArray()
-    private val started = SystemClock.elapsedRealtime()
+    private val planned = mapOf(
+        "01-play" to listOf("new-local", "legal-move-undo", "castling", "en-passant",
+            "promote-queen", "promote-rook", "promote-bishop", "promote-knight", "computer-reply"),
+        "02-menus-settings" to listOf("expanded-menu", "flip-history-share", "difficulty-and-validation",
+            "difficulty-save", "theme-rgb", "privacy-and-licenses", "restore-save"),
+        "03-training-endings" to listOf("suggestion-settings", "suggest", "training-controls",
+            "reset-cancel-confirm", "win-result", "local-result", "loss-result", "maximum-captures-draw")
+    )
+    private val events = JSONArray(checkNotNull(planned[chapter]).map {
+        JSONObject().put("id", it).put("description", "Not reached").put("status", "not-run")
+    })
+    private val started = InstrumentationRegistry.getArguments().getString("tourRecordingStartMs")?.toLong()
+        ?: SystemClock.elapsedRealtime()
     private var seedId = 0
     private lateinit var vm: ChessViewModel
     private val output by lazy {
@@ -51,15 +63,17 @@ class UITourTest {
     }
 
     private fun hold() {
-        compose.mainClock.advanceTimeBy(100)
+        repeat(45) {
+            SystemClock.sleep(16)
+            compose.mainClock.advanceTimeByFrame()
+        }
         instrumentation.waitForIdleSync()
-        SystemClock.sleep(450)
     }
 
     private fun stage(id: String, description: String, action: () -> Unit) {
-        val event = JSONObject().put("id", id).put("description", description)
+        val event = (0 until events.length()).map { events.getJSONObject(it) }.single { it.getString("id") == id }
+        event.put("description", description)
             .put("startMs", SystemClock.elapsedRealtime() - started).put("status", "failed")
-        events.put(event)
         try {
             action()
             hold()
@@ -131,7 +145,7 @@ class UITourTest {
         seed()
         stage("new-local", "Start a local game through New") {
             action("New game")
-            dialog("Local").performClick()
+            dialog("Local").performScrollTo().performClick()
             dialog("Start game").performScrollTo().performClick()
             assertTrue(vm.state.moves.isEmpty())
             assertFalse(vm.state.computer)
@@ -167,7 +181,7 @@ class UITourTest {
                 close("Promote pawn")
                 assertEquals(promotion, vm.state.moves)
                 move("b7", "a8")
-                dialog(label).performClick()
+                dialog(label).performScrollTo().performClick()
                 assertEquals(piece, vm.board.getPiece(Square.A8))
             }
         }
@@ -215,8 +229,8 @@ class UITourTest {
         }
         stage("difficulty-and-validation", "Choose skill, Advanced Elo, Black, and reject invalid time") {
             action("New game")
-            dialog("Computer").performClick()
-            dialog("Black").performClick()
+            dialog("Computer").performScrollTo().performClick()
+            dialog("Black").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Computer skill level").performScrollTo()
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
             dialog("Advanced").performScrollTo().performClick()
@@ -230,13 +244,14 @@ class UITourTest {
         }
         stage("difficulty-save", "Save native skill 7, then Advanced Elo 1600 without changing training strength") {
             action("New game")
-            dialog("Computer").performClick()
+            dialog("Computer").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Computer skill level").performScrollTo()
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
             dialog("Start game").performScrollTo().performClick()
             assertEquals(7, vm.state.engine.skill)
             assertFalse(vm.state.engine.limitStrength)
             action("New game")
+            dialog("Black").performScrollTo().performClick()
             dialog("Advanced").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Use Elo instead of skill level").performScrollTo().performClick()
             field("UCI_Elo (1320 to 3190)").performScrollTo().performTextReplacement("1600")
@@ -245,14 +260,17 @@ class UITourTest {
             assertTrue(vm.state.engine.limitStrength)
             assertEquals(1600, vm.state.engine.elo)
             assertEquals(HintSettings(100, 4), vm.state.hints)
+            assertFalse(vm.state.humanWhite)
+            assertTrue(vm.state.flipped)
+            compose.waitUntil(20000) { vm.state.moves.size == 1 }
         }
         stage("theme-rgb", "Apply Blue and adjust Custom RGB") {
             action("Theme")
             for (preset in listOf("Green", "Purple", "Rose", "Amber", "Teal")) {
-                dialog(preset).performClick()
+                dialog(preset).performScrollTo().performClick()
                 hold()
             }
-            dialog("Blue").performClick()
+            dialog("Blue").performScrollTo().performClick()
             assertEquals("#a2c7eb", vm.state.theme)
             dialog("Custom RGB").performScrollTo().performClick()
             compose.onNodeWithContentDescription("Red color").performScrollTo()
@@ -270,10 +288,17 @@ class UITourTest {
             close("About Midnight Chess")
         }
         stage("restore-save", "Restore the actual saved game, theme, and board orientation") {
+            action("New game")
+            dialog("Local").performScrollTo().performClick()
+            dialog("Start game").performScrollTo().performClick()
+            move("e2", "e4")
+            action("Flip board")
+            hold()
             val expected = vm.state
             compose.waitUntil(10000) {
-                instrumentation.targetContext.getSharedPreferences("midnight-chess", 0)
-                    .getString("state", "")!!.contains(expected.theme)
+                val encoded = instrumentation.targetContext.getSharedPreferences("midnight-chess", 0)
+                    .getString("state", null)
+                encoded != null && Json.decodeFromString<SavedState>(encoded) == expected
             }
             compose.activityRule.scenario.onActivity { activity ->
                 vm.cancel()
@@ -291,8 +316,8 @@ class UITourTest {
         stage("suggestion-settings", "Reject depth 65, then save time 100ms and depth 1") {
             action("Training")
             dialog("Suggestion settings").performScrollTo().performClick()
-            dialog("Advanced").performClick()
-            field("Depth limit (1 to 64 plies)").performTextReplacement("65")
+            dialog("Advanced").performScrollTo().performClick()
+            field("Depth limit (1 to 64 plies)").performScrollTo().performTextReplacement("65")
             dialog("Apply settings").performScrollTo().performClick()
             compose.onNodeWithText("Use whole numbers within the stated ranges.").performScrollTo().assertIsDisplayed()
             field("Depth limit (1 to 64 plies)").performScrollTo().performTextReplacement("1")
@@ -314,10 +339,16 @@ class UITourTest {
             compose.onNodeWithText("Checks your moves from latest", substring = true).performScrollTo().assertIsDisplayed()
             compose.onNode(isToggleable() and hasAnyAncestor(isDialog())).performScrollTo().performClick()
             assertFalse(vm.state.legalHints)
+            close("Training tools")
+            tap("e8")
             hold()
+            action("Training")
             compose.onNode(isToggleable() and hasAnyAncestor(isDialog())).performScrollTo().performClick()
             assertTrue(vm.state.legalHints)
             close("Training tools")
+            tap("e8")
+            tap("e8")
+            hold()
         }
         val mate = listOf("f2f3", "e7e5", "g2g4", "d8h4")
         seed(mate)
@@ -326,32 +357,49 @@ class UITourTest {
             dialog("Reset to last good move").performScrollTo().performClick()
             compose.waitUntil(30000) { vm.busy == null && (vm.mistake != null || vm.resetOutcome != null) }
             assertNotNull("Expected the decisive g4 mistake", vm.mistake)
+            assertEquals(2, vm.mistake!!.index)
             close("Reset to last good move?")
             assertEquals(mate, vm.state.moves)
             action("Training")
             dialog("Reset to last good move").performScrollTo().performClick()
             compose.waitUntil(30000) { vm.busy == null && vm.mistake != null }
             dialog("Reset position").performScrollTo().performClick()
-            assertTrue(vm.state.moves.size < mate.size)
+            assertEquals(listOf("f2f3", "e7e5"), vm.state.moves)
         }
         seed(listOf("e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6"), computer = true)
         stage("win-result", "Play checkmate and show the win result treatment") {
             move("h5", "f7")
             assertTrue(vm.board.isMated)
+            compose.onNodeWithText("You won · Checkmate").assertIsDisplayed()
         }
         seed(mate.dropLast(1))
         stage("local-result", "Play Black's checkmate in a local game") {
             move("d8", "h4")
             assertTrue(vm.board.isMated)
+            compose.onNodeWithText("Black wins · Checkmate").assertIsDisplayed()
+        }
+        seed(mate, computer = true)
+        stage("loss-result", "Restore a completed human loss and show its explicit result treatment") {
+            compose.onNodeWithText("You lost · Checkmate").assertIsDisplayed()
         }
         val maximum = instrumentation.context.assets.open("max-captures.txt").bufferedReader()
             .use { it.readText().trim().split(Regex("\\s+")) }
         seed(maximum.dropLast(1))
         stage("maximum-captures-draw", "Finish a legal game with 15 captured pieces per side and a draw") {
+            val before = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
             move("f5", "g5")
             assertTrue(vm.board.hasInsufficientMaterial)
             assertEquals(15, vm.board.capturedBy(com.github.bhlangonijr.chesslib.Side.WHITE).size)
             assertEquals(15, vm.board.capturedBy(com.github.bhlangonijr.chesslib.Side.BLACK).size)
+            compose.onNodeWithText("Draw by insufficient material").assertExists()
+            for (color in listOf("white", "black")) {
+                val last = compose.onNodeWithTag("captured-$color-14", useUnmergedTree = true)
+                val config = compose.activity.resources.configuration
+                if (config.screenWidthDp < config.screenHeightDp) last.performScrollTo()
+                last.assertIsDisplayed()
+            }
+            val after = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
+            assertEquals(before.right - before.left, after.right - after.left)
         }
     }
 }

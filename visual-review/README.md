@@ -97,6 +97,11 @@ edge cases use separate app tests rather than all being repeated in these GIFs.
 
 Infrastructure PR: agree on this contract and its evidence first.
 App PR: review that app change's GIFs and native checks next.
+If GitHub authored the PR under your own account, it will not let you approve
+your own PR. After reviewing its GIFs, use the exact `GIFs approved: <head-SHA>`
+comment supplied with the evidence. The release guard validates that approval
+against the tested commit, its completion time, and the comment author's write
+permission. A reviewer's standard approving review is also accepted.
 Only after the app PR is approved and merged to `main` does a new app version
 create a GitHub release and dispatch Internal testing. Neither PR is merged
 automatically by this review workflow. CI-only changes do not publish an app.
