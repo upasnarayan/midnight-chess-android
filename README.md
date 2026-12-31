@@ -46,36 +46,29 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   to about half their former size while retaining scrolling and close controls.
   Their maximum height also halves the spare vertical margins relative to the
   former 650dp limit; short dialogs still wrap their content rather than stretch.
-- A screen-fitting board with always-visible New game, Training, History,
-  Suggest move, Undo move, and Flip board entry buttons. Theme and About stay
-  in the header. Landscape places the action panel beside the board.
+- A width-first board: portrait phones and tablets use all available width
+  except 8dp on each side. Landscape puts controls in a left rail, not above
+  the board, and sizes the board to the remaining width and usable height.
+  Player strips align to the portrait board edges or the landscape board's
+  top and bottom in the rail.
 - Website-style header branding: a rounded knight badge and a single-line
   **midnight**chess. wordmark that sizes to the available space. The badge and
   dot use the selected theme accent, including custom RGB colors, while the
-  text retains readable light and muted colors. Header spacing and board
-  centering are unchanged.
+  text retains readable light and muted colors.
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
-  Compact player labels and legend line heights leave the board nearly the full
-  available width on standard phones while keeping every action visible. Both
-  button rows share the board's side edges and use compact rectangular controls.
-  Padding A is 3% of usable screen height, bounded to 8–32dp:
-  header below the upper safe edge, player label below the board, and actions
-  above the lower safe edge. The header, turn status, and opponent label form
-  a compact stack with up to 8dp gaps. The board may move vertically within
-  the remaining space, but captures never reduce its dimensions. The larger
-  11sp legend is centered between the player label and actions. The board uses
-  the largest centered square that leaves room for those measured elements.
-  The legend reserves at least half of padding A (bounded to 8–12dp) above and
-  below, including on short screens. Main buttons use slimmer 40dp visual
-  surfaces within spaced touch regions, and the landscape panel has explicit
-  12dp gaps between status, buttons, and legend.
+  When space permits, the grid is **Undo | Suggest | New**, followed by
+  **Flip | History | Training**. Compact layouts instead keep a pinned
+  **Undo | Suggest | Options** bar with 48dp touch targets. Options contains
+  New game, Flip board, History, Training, Theme, About, and the legend.
+  The mode depends on window dimensions and font scale, not current captures.
+  On exceptionally short windows or large fonts, content scrolls rather than
+  shrinking the portrait board or user text.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Each player's label shows the opposing pieces they have captured, in capture
-  order, matching the website. In portrait, horizontally scrollable icons occupy
-  the existing gaps between the labels and board without adding measured height
-  or shrinking the board. Wide layouts keep labels and inline captures in the
-  side panel so the board retains the largest square fitting its own region.
+  order, matching the website. Icons use a contrasting chip background and
+  a fixed-height strip so new captures never resize the board. Short portrait
+  windows put captures inline with the player labels.
   Lists derive from replayed move history, including en passant and captured
   promoted pieces, so undo, mistake rewinds, restored saves, and board flips
   remain consistent without additional saved state.
@@ -96,8 +89,8 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   Short game-status labels omit terminal periods; descriptions use sentences.
 - File letters and rank numbers stay inside the board without reducing its size.
   Thinner highlight borders leave protected gaps around coordinate labels.
-  At normal text size the coordinate badges are transparent, so their background
-  does not cut corners off pieces. Large text retains a readable backing.
+  Coordinate labels are transparent and capped at 30% of a square, including
+  with large text, so opaque coordinate patches cannot hide pieces.
 
 All engine code and neural-network data are in the native library. There is no
 INTERNET permission, runtime download, telemetry, account, or remote multiplayer.

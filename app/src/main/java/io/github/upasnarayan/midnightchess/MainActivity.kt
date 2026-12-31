@@ -35,14 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -64,10 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.graphicsLayer
 import android.view.animation.PathInterpolator
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -98,57 +93,57 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun CenteredBoardLayout(
-    modifier: Modifier,
-    header: @Composable () -> Unit,
-    status: @Composable () -> Unit,
-    opponent: @Composable () -> Unit,
-    player: @Composable () -> Unit,
-    legend: @Composable () -> Unit,
-    actions: @Composable () -> Unit,
-    board: @Composable () -> Unit
-) {
-    Layout(modifier = modifier, content = {
-        Box { header() }
-        Box { status() }
-        Box(Modifier.testTag("opponent-label")) { opponent() }
-        Box(Modifier.testTag("centered-board")) { board() }
-        Box(Modifier.testTag("player-label")) { player() }
-        Box { legend() }
-        Box { actions() }
-    }) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val controls = Constraints(minWidth = width, maxWidth = width, maxHeight = height)
-        val top = measurables[0].measure(controls)
-        val turn = measurables[1].measure(controls)
-        val opponent = measurables[2].measure(controls)
-        val player = measurables[4].measure(controls)
-        val legend = measurables[5].measure(controls)
-        val actions = measurables[6].measure(controls)
-        val padding = (height * .03f).roundToInt().coerceIn(8.dp.roundToPx(), 32.dp.roundToPx())
-        val legendGap = (padding / 2).coerceIn(8.dp.roundToPx(), 12.dp.roundToPx())
-        val topMinimum = top.height + turn.height + opponent.height + 2 * padding
-        val bottomMinimum = player.height + legend.height + actions.height + 2 * padding + 2 * legendGap
-        val side = minOf(width, (height - 2 * maxOf(topMinimum, bottomMinimum)).coerceAtLeast(0))
-        val square = measurables[3].measure(Constraints.fixed(side, side))
-        val latestBoardY = height - bottomMinimum - side
-        val upperBase = top.height + turn.height + opponent.height + 2 * padding
-        val upperGap = ((latestBoardY - upperBase) / 2).coerceIn(0, 8.dp.roundToPx())
-        val earliestBoardY = upperBase + 2 * upperGap
-        val boardY = (earliestBoardY + latestBoardY) / 2
-        val turnY = padding + top.height + upperGap
-        val opponentY = turnY + turn.height + upperGap
-        val playerY = boardY + side + padding
-        val actionsY = height - padding - actions.height
-        layout(width, height) {
-            top.placeRelative(0, padding)
-            turn.placeRelative(0, turnY)
-            opponent.placeRelative(0, opponentY)
-            square.placeRelative((width - side) / 2, boardY)
-            player.placeRelative(0, playerY)
-            legend.placeRelative(0, (playerY + player.height + actionsY - legend.height) / 2)
-            actions.placeRelative(0, actionsY)
+private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDialog: (String) -> Unit) {
+    val fontScale = LocalDensity.current.fontScale
+    val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val landscape = maxWidth > maxHeight && maxWidth >= 480.dp
+        if (landscape) {
+            val rail = if (maxWidth >= 1000.dp) 240.dp else 200.dp
+            val side = minOf(maxWidth - rail - 24.dp, maxHeight - 16.dp).coerceAtLeast(1.dp)
+            val compact = side < 500.dp * fontScale
+            Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(rail).height(side).testTag("left-controls"),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.testTag("opponent-label")) { PlayerLabel(top, vm) }
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                        GameHeader(showDialog, Modifier.fillMaxWidth(), compact = true)
+                        GameStatus(vm)
+                        if (compact) CompactActions(vm, showDialog) else {
+                            MainActions(vm, showDialog, spacious = false)
+                            TextButton(onClick = { showDialog("options") }) { Text("Options") }
+                            BoardLegend(palette)
+                        }
+                    }
+                    Box(Modifier.testTag("player-label")) { PlayerLabel(top.flip(), vm) }
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(side).testTag("fitted-board-region")) {
+                    BoardArea(vm, palette, Modifier.fillMaxSize(), compact = true)
+                }
+            }
+        } else {
+            val side = (maxWidth - 16.dp).coerceAtLeast(1.dp)
+            val compact = maxHeight - side < 284.dp * fontScale
+            val inlineCaptures = maxHeight < 640.dp
+            Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp).testTag("portrait-content"),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    GameHeader(showDialog, Modifier.fillMaxWidth(), compact)
+                    GameStatus(vm)
+                    Box(Modifier.testTag("opponent-label")) { PlayerLabel(top, vm, inlineCaptures) }
+                    BoardArea(vm, palette, Modifier.size(side), compact = true)
+                    Box(Modifier.testTag("player-label")) { PlayerLabel(top.flip(), vm, inlineCaptures) }
+                    if (!compact) {
+                        BoardLegend(palette)
+                        MainActions(vm, showDialog, spacious = false)
+                    }
+                }
+                if (compact) CompactActions(vm, showDialog)
+            }
         }
     }
 }
@@ -201,53 +196,22 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 }
             } else {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("game-screen")) {
-                    BoxWithConstraints(Modifier.weight(1f)) {
-                        val wide = maxWidth >= 700.dp || (maxWidth >= 480.dp && maxWidth > maxHeight)
-                        if (wide) {
-                            val shortPanel = maxHeight < 400.dp
-                            Column(Modifier.fillMaxSize()) {
-                                GameHeader({ dialog = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-                                Row(Modifier.weight(1f).fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    FittedBoard(vm, palette, Modifier.weight(1f).fillMaxHeight())
-                                    Column(Modifier.width(250.dp).fillMaxHeight(),
-                                        verticalArrangement = Arrangement.spacedBy(if (shortPanel) 2.dp else 12.dp,
-                                            Alignment.CenterVertically)) {
-                                        val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
-                                        if (shortPanel) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Box(Modifier.weight(1f)) { PlayerLabel(top, vm, shortLabel = true) }
-                                                Box(Modifier.weight(1f)) { PlayerLabel(top.flip(), vm, shortLabel = true) }
-                                            }
-                                        } else PlayerLabel(top, vm)
-                                        GameStatus(vm)
-                                        MainActions(vm, { dialog = it }, spacious = false)
-                                        BoardLegend(palette)
-                                        if (!shortPanel) PlayerLabel(top.flip(), vm)
-                                    }
-                                }
-                            }
-                        } else {
-                            val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
-                            val captureSpace = (maxHeight * .03f).coerceIn(8.dp, 32.dp)
-                            CenteredBoardLayout(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
-                                    .testTag("portrait-content"),
-                                header = { GameHeader({ dialog = it }, Modifier.fillMaxWidth()) },
-                                status = { GameStatus(vm) },
-                                opponent = { PlayerLabel(top, vm, captureSpace, aboveBoard = true) },
-                                player = { PlayerLabel(top.flip(), vm, captureSpace, aboveBoard = false) },
-                                legend = { BoardLegend(palette) },
-                                actions = { MainActions(vm, { dialog = it }, spacious = false) },
-                                board = { BoardArea(vm, palette, Modifier.fillMaxWidth(), compact = true) }
-                            )
-                        }
-                    }
+                    BoardFirstScreen(vm, palette) { dialog = it }
                 }
             }
             vm.error?.let { message ->
                 AppDialog("Unable to complete action", vm::dismissError) { Text(message) }
             }
             when (dialog) {
+                "options" -> AppDialog("Options", { dialog = null }) {
+                    DialogAction("New game", { dialog = "new" })
+                    DialogAction("History", { dialog = "history" }, outlined = true)
+                    DialogAction("Flip board", { vm.flip(); dialog = null }, outlined = true)
+                    DialogAction("Training", { dialog = "training" }, outlined = true)
+                    DialogAction("Theme", { dialog = "theme" }, outlined = true)
+                    DialogAction("About", { dialog = "about" }, outlined = true)
+                    BoardLegend(palette)
+                }
                 "new" -> NewGameDialog(vm, onClose = { dialog = null })
                 "training" -> AppDialog("Training tools", { dialog = null }) {
                     TrainingTools(vm, onSuggest = { vm.suggest(); dialog = null },
@@ -316,8 +280,9 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
 }
 
 @Composable
-private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.testTag("game-header"), verticalAlignment = Alignment.CenterVertically) {
+private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+    Row(modifier.heightIn(min = if (compact) 40.dp else 48.dp).testTag("game-header"),
+        verticalAlignment = Alignment.CenterVertically) {
         val colors = MaterialTheme.colorScheme
         Row(Modifier.weight(1f).padding(end = 8.dp).testTag("header-brand"),
             verticalAlignment = Alignment.CenterVertically,
@@ -336,8 +301,10 @@ private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifi
                 maxLines = 1, softWrap = false,
                 autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 23.sp, stepSize = .5.sp))
         }
-        TextButton(onClick = { showDialog("theme") }) { Text("Theme") }
-        TextButton(onClick = { showDialog("about") }) { Text("About") }
+        if (!compact) {
+            TextButton(onClick = { showDialog("theme") }) { Text("Theme") }
+            TextButton(onClick = { showDialog("about") }) { Text("About") }
+        }
     }
 }
 
@@ -414,13 +381,6 @@ private fun SelectionText(text: String) {
 }
 
 @Composable
-private fun FittedBoard(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier) {
-    BoxWithConstraints(modifier.testTag("fitted-board-region"), contentAlignment = Alignment.Center) {
-        BoardArea(vm, palette, Modifier.width(minOf(maxWidth, maxHeight)), compact = true)
-    }
-}
-
-@Composable
 private fun GameStatus(vm: ChessViewModel) {
     val board = remember(vm.state.moves) { vm.board }
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).testTag("game-status"), verticalAlignment = Alignment.CenterVertically) {
@@ -436,22 +396,40 @@ private fun GameStatus(vm: ChessViewModel) {
 }
 
 @Composable
+private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().testTag("main-actions"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(vm::undo, Modifier.weight(1f).heightIn(min = 48.dp),
+            enabled = vm.state.moves.isNotEmpty() &&
+                !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1),
+            contentPadding = PaddingValues(4.dp)) { Text("Undo") }
+        OutlinedButton(vm::suggest, Modifier.weight(1f).heightIn(min = 48.dp),
+            enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
+            contentPadding = PaddingValues(4.dp)) { Text("Suggest") }
+        Button({ showDialog("options") }, Modifier.weight(1f).heightIn(min = 48.dp),
+            contentPadding = PaddingValues(4.dp)) { Text("Options") }
+    }
+}
+
+@Composable
 private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacious: Boolean = true,
     modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().testTag("main-actions").padding(top = if (spacious) 8.dp else 0.dp,
         bottom = if (spacious) 12.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DialogAction("New game", { showDialog("new") }, modifier = Modifier.weight(1f).fillMaxHeight(), compact = true)
-            DialogAction("Suggest move", vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
-                modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
-            DialogAction("History", { showDialog("history") }, modifier = Modifier.weight(1f).fillMaxHeight(),
-                outlined = true, compact = true)
-        }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DialogAction("Undo move", vm::undo, enabled = vm.state.moves.isNotEmpty() &&
+            DialogAction("Undo", vm::undo, enabled = vm.state.moves.isNotEmpty() &&
                 !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1),
                 modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
-            DialogAction("Flip board", vm::flip, modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
+            DialogAction("Suggest", vm::suggest, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
+                modifier = Modifier.weight(1f).fillMaxHeight(), outlined = true, compact = true)
+            DialogAction("New", { showDialog("new") }, modifier = Modifier.weight(1f).fillMaxHeight()
+                .semantics { contentDescription = "New game" }, compact = true)
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DialogAction("Flip", vm::flip, modifier = Modifier.weight(1f).fillMaxHeight()
+                .semantics { contentDescription = "Flip board" }, outlined = true, compact = true)
+            DialogAction("History", { showDialog("history") }, modifier = Modifier.weight(1f).fillMaxHeight(),
+                outlined = true, compact = true)
             DialogAction("Training", { showDialog("training") }, modifier = Modifier.weight(1f).fillMaxHeight(),
                 outlined = true, compact = true)
         }
@@ -501,12 +479,11 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     val last = vm.state.moves.lastOrNull()
     val legal = remember(vm.state.moves, vm.selected) { board.legalMoves().filter { it.from == vm.selected }.map { it.to }.toSet() }
     val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
-    val coordinateSize = 14.dp * LocalDensity.current.fontScale
-    val coordinateBacking = LocalDensity.current.fontScale > 1.1f
+    val fontScale = LocalDensity.current.fontScale
     Column(modifier.testTag("board-area"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!compact) PlayerLabel(top, vm)
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f).testTag("chessboard")
-            .background(palette.panel).border(2.dp, palette.panel).padding(2.dp).clipToBounds()
+            .background(palette.panel).clipToBounds()
             .graphicsLayer { rotationZ = boardAngle }
             .onSizeChanged { size ->
                 if (boardPixels != IntSize.Zero && boardPixels != size) {
@@ -516,6 +493,9 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                 boardPixels = size
             }) {
             val cellSize = maxWidth / 8
+            val coordinateSize = minOf(14.dp * fontScale, cellSize * .3f)
+            val coordinateFont = (coordinateSize.value * .64f / fontScale).sp
+            val coordinateLine = (coordinateSize.value / fontScale).sp
             Column(Modifier.fillMaxSize()) {
             for (row in 0..7) {
                 Row(Modifier.weight(1f)) {
@@ -585,36 +565,21 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                 }
                             }
                             if (col == 0) Box(Modifier.align(Alignment.TopStart).size(coordinateSize)
-                                .background(if (coordinateBacking) base else Color.Transparent)
                                 .graphicsLayer { alpha = if (flipping) 0f else 1f }
                                 .testTag("rank-${rank + 1}"), contentAlignment = Alignment.Center) {
-                                Text("${rank + 1}", color = Color(0xff141817), fontSize = 9.sp, lineHeight = 12.sp)
+                                Text("${rank + 1}", color = Color(0xff141817), fontSize = coordinateFont, lineHeight = coordinateLine)
                             }
                             if (row == 7) Box(Modifier.align(Alignment.BottomEnd).size(coordinateSize)
-                                .background(if (coordinateBacking) base else Color.Transparent)
                                 .graphicsLayer { alpha = if (flipping) 0f else 1f }
                                 .testTag("file-${'a' + file}"), contentAlignment = Alignment.Center) {
-                                Text("${'a' + file}", color = Color(0xff141817), fontSize = 9.sp, lineHeight = 12.sp)
+                                Text("${'a' + file}", color = Color(0xff141817), fontSize = coordinateFont, lineHeight = coordinateLine)
                             }
                         }
                     }
                 }
             }
             }
-            if (activeFrame != null) Box(Modifier.matchParentSize().drawWithContent {
-                val cell = size.width / 8
-                val labelSize = coordinateSize.toPx()
-                val clearCoordinates = Path().apply {
-                    fillType = PathFillType.EvenOdd
-                    addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
-                    if (coordinateBacking) for (index in 0..7) {
-                        addRect(androidx.compose.ui.geometry.Rect(0f, index * cell, labelSize, index * cell + labelSize))
-                        addRect(androidx.compose.ui.geometry.Rect((index + 1) * cell - labelSize,
-                            size.height - labelSize, (index + 1) * cell, size.height))
-                    }
-                }
-                clipPath(clearCoordinates) { this@drawWithContent.drawContent() }
-            }) {
+            if (activeFrame != null) Box(Modifier.matchParentSize()) {
             activeFrame.motions.forEach { path ->
                 fun column(square: Square) = if (vm.state.flipped) 7 - square.ordinal % 8 else square.ordinal % 8
                 fun row(square: Square) = if (vm.state.flipped) square.ordinal / 8 else 7 - square.ordinal / 8
@@ -663,49 +628,33 @@ private fun BoardLegend(palette: BoardPalette) {
     }
 }
 @Composable
-private fun PlayerLabel(side: Side, vm: ChessViewModel, captureSpace: Dp? = null, aboveBoard: Boolean = false,
-    shortLabel: Boolean = false) {
+private fun PlayerLabel(side: Side, vm: ChessViewModel, inlineCaptures: Boolean = false) {
     val computer = vm.state.computer && (side == Side.WHITE) != vm.state.humanWhite
     val name = if (computer) "Computer" else if (vm.state.computer) "You" else "${side.label()} player"
     val captured = remember(vm.state.moves, side) { vm.board.capturedBy(side) }
     val captureDescription = "${side.label()} captured: ${captured.joinToString { it.description() }}"
-    val label: @Composable () -> Unit = {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (shortLabel) side.label() else name, style = MaterialTheme.typography.labelMedium)
-        if (captureSpace == null && captured.isNotEmpty()) {
-            Row(Modifier.weight(1f).padding(horizontal = 8.dp)
-                .horizontalScroll(rememberScrollState()).testTag("captured-${side.name.lowercase()}")
-                .clearAndSetSemantics { contentDescription = captureDescription },
-                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                captured.forEach { piece ->
-                    PieceDrawing(piece, Modifier.size(16.dp))
-                }
+    val palette = remember(vm.state.theme) { boardPalette(vm.state.theme) }
+    val strip: @Composable (Modifier) -> Unit = { modifier ->
+        Row(modifier.horizontalScroll(rememberScrollState()).testTag("captured-${side.name.lowercase()}")
+            .clearAndSetSemantics { contentDescription = captureDescription },
+            horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            captured.forEach { piece ->
+                PieceDrawing(piece, Modifier.size(18.dp).background(palette.light, RoundedCornerShape(3.dp)))
             }
-        } else Spacer(Modifier.weight(1f))
-        if (!shortLabel) Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
         }
     }
-    if (captureSpace == null || captured.isEmpty()) {
-        label()
-    } else {
-        val iconSize = minOf(18.dp, captureSpace - 4.dp)
-        Layout(modifier = Modifier.fillMaxWidth(), content = {
-            label()
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .testTag("captured-${side.name.lowercase()}")
-                .clearAndSetSemantics { contentDescription = captureDescription },
-                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                captured.forEach { PieceDrawing(it, Modifier.size(iconSize)) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, if (inlineCaptures) Modifier else Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (inlineCaptures) {
+                if (captured.isNotEmpty()) strip(Modifier.weight(1f).padding(horizontal = 4.dp))
+                else Spacer(Modifier.weight(1f))
             }
-        }) { measurables, constraints ->
-            val text = measurables[0].measure(constraints)
-            val pieces = measurables[1].measure(constraints.copy(minHeight = 0))
-            // Captures occupy the existing board-label gap, not the measured label height.
-            layout(text.width, text.height) {
-                text.placeRelative(0, 0)
-                pieces.placeRelative(0, if (aboveBoard) text.height + 2.dp.roundToPx()
-                    else -pieces.height - 2.dp.roundToPx())
-            }
+            Text("${side.label()} pieces", style = MaterialTheme.typography.labelMedium)
+        }
+        if (!inlineCaptures) Box(Modifier.fillMaxWidth().height(18.dp)) {
+            if (captured.isNotEmpty()) strip(Modifier.fillMaxWidth())
         }
     }
 }

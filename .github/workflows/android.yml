@@ -79,7 +79,7 @@ jobs:
             adb logcat -d -s MidnightChessTest:I '*:S'
             ./gradlew installDebug -Pandroid.injected.build.abi=x86_64
             adb shell am start -W -n io.github.upasnarayan.midnightchess/.MainActivity
-            timeout 60s bash -c 'until adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 && adb shell cat /sdcard/window.xml | grep -q "New game"; do sleep 1; done'
+            timeout 60s bash -c 'until adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 && adb shell cat /sdcard/window.xml | grep -Eq "New game|Options"; do sleep 1; done'
             adb exec-out screencap -p > app/build/reports/androidTests/device.png
             python3 scripts/capture_startup.py
       - uses: actions/upload-artifact@v4
