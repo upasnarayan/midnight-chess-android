@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
@@ -487,14 +488,15 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
                                 PieceDrawing(visiblePiece, Modifier.fillMaxSize(.88f).graphicsLayer { rotationZ = -boardAngle })
                             Canvas(Modifier.fillMaxSize()) {
                                 val dark = Color(0xff141817)
-                                val coordinateExtent = coordinateSize.toPx()
-                                val markerArea = Path().apply {
-                                    fillType = PathFillType.EvenOdd
+                                val coordinateExtent = (coordinateSize + 1.dp).toPx()
+                                var markerArea = Path().apply {
                                     addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
-                                    if (col == 0) addRect(androidx.compose.ui.geometry.Rect(0f, 0f, coordinateExtent, coordinateExtent))
-                                    if (row == 7) addRect(androidx.compose.ui.geometry.Rect(
-                                        size.width - coordinateExtent, size.height - coordinateExtent, size.width, size.height))
                                 }
+                                if (col == 0) markerArea = Path.combine(PathOperation.Difference, markerArea,
+                                    Path().apply { addRect(androidx.compose.ui.geometry.Rect(0f, 0f, coordinateExtent, coordinateExtent)) })
+                                if (row == 7) markerArea = Path.combine(PathOperation.Difference, markerArea,
+                                    Path().apply { addRect(androidx.compose.ui.geometry.Rect(
+                                        size.width - coordinateExtent, size.height - coordinateExtent, size.width, size.height)) })
                                 clipPath(markerArea) {
                                 if (trail?.substring(2, 4) == name && !checked)
                                     drawRect(dark, topLeft = androidx.compose.ui.geometry.Offset(2.dp.toPx(), 2.dp.toPx()),
