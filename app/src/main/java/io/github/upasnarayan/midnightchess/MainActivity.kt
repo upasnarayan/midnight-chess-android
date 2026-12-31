@@ -415,18 +415,21 @@ private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
     val canSuggest = vm.busy == null && !vm.computerTurn && !vm.board.finished
     val outlinedColors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary,
         disabledContentColor = colors.onSurface.copy(alpha = .55f))
-    Row(Modifier.fillMaxWidth().testTag("main-actions"),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedButton(vm::undo, Modifier.weight(1f).heightIn(min = 48.dp),
-            enabled = canUndo, colors = outlinedColors,
-            border = BorderStroke(1.dp, if (canUndo) colors.primary else colors.onSurface.copy(alpha = .4f)),
-            contentPadding = PaddingValues(4.dp)) { Text("Undo") }
-        OutlinedButton(vm::suggest, Modifier.weight(1f).heightIn(min = 48.dp),
-            enabled = canSuggest, colors = outlinedColors,
-            border = BorderStroke(1.dp, if (canSuggest) colors.primary else colors.onSurface.copy(alpha = .4f)),
-            contentPadding = PaddingValues(4.dp)) { Text("Suggest") }
-        Button({ showDialog("options") }, Modifier.weight(1f).heightIn(min = 48.dp),
-            contentPadding = PaddingValues(4.dp)) { Text("Options") }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val labelStyle = if (maxWidth < 240.dp) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
+        Row(Modifier.fillMaxWidth().testTag("main-actions"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            OutlinedButton(vm::undo, Modifier.weight(1f).heightIn(min = 48.dp),
+                enabled = canUndo, colors = outlinedColors,
+                border = BorderStroke(1.dp, if (canUndo) colors.primary else colors.onSurface.copy(alpha = .4f)),
+                contentPadding = PaddingValues(4.dp)) { Text("Undo", style = labelStyle) }
+            OutlinedButton(vm::suggest, Modifier.weight(1f).heightIn(min = 48.dp),
+                enabled = canSuggest, colors = outlinedColors,
+                border = BorderStroke(1.dp, if (canSuggest) colors.primary else colors.onSurface.copy(alpha = .4f)),
+                contentPadding = PaddingValues(4.dp)) { Text("Suggest", style = labelStyle) }
+            Button({ showDialog("options") }, Modifier.weight(1f).heightIn(min = 48.dp),
+                contentPadding = PaddingValues(4.dp)) { Text("Options", style = labelStyle) }
+        }
     }
 }
 

@@ -197,6 +197,9 @@ class OfflineAppTest {
             assertTrue("Control '$label' text is clipped: ${layouts.map {
                 "size=${it.size}, paragraph=${it.multiParagraph.width}x${it.multiParagraph.height}, lines=${it.lineCount}"
             }}, visible=${widthPx}x$heightPx", complete)
+            if (label in listOf("Undo", "Suggest", "Options")) {
+                assertTrue("Short action labels must not split across lines", layouts.all { it.lineCount == 1 })
+            }
         }
         val board = compose.onNodeWithTag("chessboard").assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("Board exceeds horizontal screen bounds", board.left >= screen.left - 1.dp &&
@@ -574,6 +577,14 @@ class OfflineAppTest {
                 }
                 mainNode("Theme").performClick()
                 assertThemeMenuFits()
+                compose.mainClock.advanceTimeBy(100)
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                android.os.SystemClock.sleep(300)
+                val bitmap = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+                saveValidationArtifact("theme-footer-simplified.png", "image/png") {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+                bitmap.recycle()
                 compose.onNodeWithContentDescription("Red color").assertDoesNotExist()
                 compose.onNodeWithText("Custom RGB").performClick()
                 compose.onNodeWithContentDescription("Red color").assertExists()
