@@ -158,33 +158,42 @@ class OfflineAppTest {
             val content = compose.onNodeWithTag("portrait-content").getUnclippedBoundsInRoot()
             val header = compose.onNodeWithTag("game-header").getUnclippedBoundsInRoot()
             val actionGroup = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
-            val top = compose.onNodeWithTag("above-board").getUnclippedBoundsInRoot()
-            val bottom = compose.onNodeWithTag("below-board").getUnclippedBoundsInRoot()
+            val opponent = compose.onNodeWithTag("opponent-label").getUnclippedBoundsInRoot()
+            val player = compose.onNodeWithTag("player-label").getUnclippedBoundsInRoot()
+            val turn = compose.onNodeWithTag("game-status").getUnclippedBoundsInRoot()
+            val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
+            val padding = ((content.bottom - content.top) * .02f).coerceIn(8.dp, 24.dp)
             val boardCenter = (board.top + board.bottom) / 2
             val screenCenter = (screen.top + screen.bottom) / 2
             assertTrue("Center the actual chessboard, not the combined group: board=$boardCenter screen=$screenCenter",
                 kotlin.math.abs((boardCenter - screenCenter).value) <= 1f)
-            assertTrue("Upper content must stay entirely above the centered board", top.bottom <= board.top)
-            assertTrue("Lower content must stay entirely below the centered board", bottom.top >= board.bottom)
-            val topCenter = (top.top + top.bottom) / 2
-            val bottomCenter = (bottom.top + bottom.bottom) / 2
-            assertTrue("Upper content must be centered in the available region",
-                kotlin.math.abs((topCenter - (content.top + board.top) / 2).value) <= 1f)
-            assertTrue("Lower content must be centered in the available region",
-                kotlin.math.abs((bottomCenter - (board.bottom + content.bottom) / 2).value) <= 1f)
-            val controlHeight = maxOf(top.bottom - top.top, bottom.bottom - bottom.top)
+            for ((label, actual) in listOf(
+                "header" to (header.top - content.top), "opponent" to (board.top - opponent.bottom),
+                "player" to (player.top - board.bottom), "actions" to (content.bottom - actionGroup.bottom)
+            )) assertTrue("$label must use screen-relative padding A: actual=$actual expected=$padding",
+                kotlin.math.abs((actual - padding).value) <= 1f)
+            val turnCenter = (turn.top + turn.bottom) / 2
+            val legendCenter = (legend.top + legend.bottom) / 2
+            assertTrue("Turn status must sit midway between header and opponent",
+                kotlin.math.abs((turnCenter - (header.bottom + opponent.top) / 2).value) <= 1f)
+            assertTrue("Legend must sit midway between player label and actions",
+                kotlin.math.abs((legendCenter - (player.bottom + actionGroup.top) / 2).value) <= 1f)
+            assertTrue("Upper elements must not overlap", header.bottom <= turn.top && turn.bottom <= opponent.top)
+            assertTrue("Lower elements must not overlap", player.bottom <= legend.top && legend.bottom <= actionGroup.top)
+            val topMinimum = (header.bottom - header.top) + (turn.bottom - turn.top) +
+                (opponent.bottom - opponent.top) + padding * 2
+            val bottomMinimum = (player.bottom - player.top) + (legend.bottom - legend.top) +
+                (actionGroup.bottom - actionGroup.top) + padding * 2
             val expectedSide = minOf(content.right - content.left,
-                (content.bottom - content.top - (controlHeight + 8.dp) * 2).coerceAtLeast(0.dp))
+                (content.bottom - content.top - maxOf(topMinimum, bottomMinimum) * 2).coerceAtLeast(0.dp))
             assertTrue("Board must use the largest square compatible with centered control regions",
                 kotlin.math.abs((width - expectedSide).value) <= 1.5f)
-            assertTrue("Actions must remain inside the lower region", actionGroup.top >= bottom.top &&
-                actionGroup.bottom <= bottom.bottom)
             assertTrue("Header controls must stay centered with the board",
                 kotlin.math.abs(((header.left + header.right) / 2 - (board.left + board.right) / 2).value) <= 1f)
             android.util.Log.i("MidnightChessTest",
                 "Board-first layout ${config.screenWidthDp}x${config.screenHeightDp}dp font${config.fontScale}: " +
                     "boardCenter=${boardCenter.value} screenCenter=${screenCenter.value}; " +
-                    "upperCenter=${topCenter.value} lowerCenter=${bottomCenter.value}")
+                    "paddingA=${padding.value} turnCenter=${turnCenter.value} legendCenter=${legendCenter.value}")
         }
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")

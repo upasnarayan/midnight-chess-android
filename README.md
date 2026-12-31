@@ -39,15 +39,16 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   in the header. Landscape places the action panel beside the board.
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
-  In portrait, controls follow the board without a stretched blank gap.
   Compact player labels and legend line heights leave the board nearly the full
   available width on standard phones while keeping every action visible. Both
   button rows share the board's side edges and use compact rectangular controls.
   In portrait the square board itself is centered in the usable screen, excluding
-  system bars. Header/status/opponent details are centered in the region above it;
-  player details, legend and actions are centered in the region below it. The
-  board uses the largest square that leaves room for both control regions, rather
-  than centering the combined group or pinning controls to screen edges.
+  system bars. Padding A is 2% of usable screen height, bounded to 8–24dp:
+  header below the upper safe edge, opponent and
+  player labels next to the board, and actions above the lower safe edge.
+  Turn status is centered between the header and opponent label. The larger
+  11sp legend is centered between the player label and actions. The board uses
+  the largest centered square that leaves room for those measured elements.
 - The opponent is labelled Computer. Stockfish attribution remains in About.
 - Suggestion and selection borders stay inset inside their squares, including
   when the board is flipped. Theme presets and the footer stay visible, with

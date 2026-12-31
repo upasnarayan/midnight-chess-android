@@ -91,28 +91,49 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CenteredBoardLayout(
     modifier: Modifier,
-    above: @Composable ColumnScope.() -> Unit,
-    below: @Composable ColumnScope.() -> Unit,
+    header: @Composable () -> Unit,
+    status: @Composable () -> Unit,
+    opponent: @Composable () -> Unit,
+    player: @Composable () -> Unit,
+    legend: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
     board: @Composable () -> Unit
 ) {
     Layout(modifier = modifier, content = {
-        Column(Modifier.testTag("above-board"), verticalArrangement = Arrangement.spacedBy(4.dp), content = above)
+        Box { header() }
+        Box { status() }
+        Box(Modifier.testTag("opponent-label")) { opponent() }
         Box(Modifier.testTag("centered-board")) { board() }
-        Column(Modifier.testTag("below-board"), verticalArrangement = Arrangement.spacedBy(4.dp), content = below)
+        Box(Modifier.testTag("player-label")) { player() }
+        Box { legend() }
+        Box { actions() }
     }) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         val controls = Constraints(minWidth = width, maxWidth = width, maxHeight = height)
         val top = measurables[0].measure(controls)
-        val bottom = measurables[2].measure(controls)
-        val gap = 8.dp.roundToPx()
-        val side = minOf(width, (height - 2 * (maxOf(top.height, bottom.height) + gap)).coerceAtLeast(0))
-        val square = measurables[1].measure(Constraints.fixed(side, side))
+        val turn = measurables[1].measure(controls)
+        val opponent = measurables[2].measure(controls)
+        val player = measurables[4].measure(controls)
+        val legend = measurables[5].measure(controls)
+        val actions = measurables[6].measure(controls)
+        val padding = (height * .02f).roundToInt().coerceIn(8.dp.roundToPx(), 24.dp.roundToPx())
+        val topMinimum = top.height + turn.height + opponent.height + 2 * padding
+        val bottomMinimum = player.height + legend.height + actions.height + 2 * padding
+        val side = minOf(width, (height - 2 * maxOf(topMinimum, bottomMinimum)).coerceAtLeast(0))
+        val square = measurables[3].measure(Constraints.fixed(side, side))
         val region = (height - side) / 2
+        val opponentY = region - padding - opponent.height
+        val playerY = region + side + padding
+        val actionsY = height - padding - actions.height
         layout(width, height) {
-            top.placeRelative(0, (region - top.height) / 2)
+            top.placeRelative(0, padding)
+            turn.placeRelative(0, (padding + top.height + opponentY - turn.height) / 2)
+            opponent.placeRelative(0, opponentY)
             square.placeRelative((width - side) / 2, region)
-            bottom.placeRelative(0, region + side + (height - region - side - bottom.height) / 2)
+            player.placeRelative(0, playerY)
+            legend.placeRelative(0, (playerY + player.height + actionsY - legend.height) / 2)
+            actions.placeRelative(0, actionsY)
         }
     }
 }
@@ -182,18 +203,14 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                         } else {
                             val top = if (vm.state.flipped) Side.WHITE else Side.BLACK
                             CenteredBoardLayout(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
                                     .testTag("portrait-content"),
-                                above = {
-                                    GameHeader({ dialog = it }, Modifier.fillMaxWidth())
-                                    GameStatus(vm)
-                                    PlayerLabel(top, vm)
-                                },
-                                below = {
-                                    PlayerLabel(top.flip(), vm)
-                                    BoardLegend(palette)
-                                    MainActions(vm, { dialog = it }, spacious = false)
-                                },
+                                header = { GameHeader({ dialog = it }, Modifier.fillMaxWidth()) },
+                                status = { GameStatus(vm) },
+                                opponent = { PlayerLabel(top, vm) },
+                                player = { PlayerLabel(top.flip(), vm) },
+                                legend = { BoardLegend(palette) },
+                                actions = { MainActions(vm, { dialog = it }, spacious = false) },
                                 board = { BoardArea(vm, palette, Modifier.fillMaxWidth(), compact = true) }
                             )
                         }
@@ -591,8 +608,8 @@ private suspend fun animatePieceMovement(onProgress: (Float) -> Unit) = suspendC
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 private fun BoardLegend(palette: BoardPalette) {
-    FlowRow(Modifier.fillMaxWidth().testTag("board-legend"), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    FlowRow(Modifier.fillMaxWidth().testTag("board-legend"), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Legend(palette.whiteTrail, "White's last move")
         Legend(palette.blackTrail, "Black's last move")
         Legend(palette.suggestion, "Suggested move")
@@ -611,8 +628,8 @@ private fun PlayerLabel(side: Side, vm: ChessViewModel) {
 @Composable
 private fun Legend(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(9.dp).background(color))
-        Text(label, fontSize = 9.sp, lineHeight = 12.sp)
+        Box(Modifier.size(11.dp).background(color))
+        Text(label, fontSize = 11.sp, lineHeight = 15.sp)
     }
 }
 
