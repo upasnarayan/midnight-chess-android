@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.bhlangonijr.chesslib.Board
@@ -19,6 +20,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -197,6 +199,8 @@ class ChessViewModel @JvmOverloads constructor(
         val settings = state.engine
         runSearch("Computer is thinking") { token ->
             val result = engine.search(moves, settings)
+            currentCoroutineContext().ensureActive()
+            snapshotFlow { boardMotion == null && boardFlipMotion == null }.first { it }
             currentCoroutineContext().ensureActive()
             if (token == generation && moves == state.moves) {
                 val move = board.legalMoves().find { it.uci() == result.move } ?: error("Stockfish returned an illegal move.")

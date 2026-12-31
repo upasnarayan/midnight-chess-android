@@ -222,4 +222,79 @@ class PieceAnimationTest {
             compose.waitUntil(10000) { vm.boardMotion == null }
         }
     }
+
+    @Test fun fastComputerRepliesWaitForHumanAnimationInEitherColorAndThenForBoardFlip() {
+        for (white in listOf(true, false)) {
+            lateinit var vm: ChessViewModel
+            val initial = if (white) emptyList() else listOf("e2e4")
+            compose.activityRule.scenario.onActivity { activity ->
+                // No renderer: the test explicitly acknowledges each completed animation.
+                vm = ChessViewModel(activity.application) {
+                    SavedState(computer = true, humanWhite = white, moves = initial,
+                        engine = EngineSettings(time = 100))
+                }
+            }
+            compose.waitUntil(10000) { vm.loaded }
+            var motion = 0L
+            compose.activityRule.scenario.onActivity {
+                vm.tap(if (white) Square.D2 else Square.E7)
+                vm.tap(if (white) Square.D4 else Square.E5)
+                motion = checkNotNull(vm.boardMotion).id
+            }
+            SystemClock.sleep(1500)
+            compose.runOnIdle {
+                assertNull(vm.error)
+                assertEquals("Computer must not apply a reply before the human animation completes",
+                    initial.size + 1, vm.state.moves.size)
+                assertEquals(motion, vm.boardMotion!!.id)
+                assertNotNull(vm.busy)
+                vm.flip()
+                vm.finishBoardMotion(motion) // An old callback must not bypass the flip.
+            }
+            SystemClock.sleep(250)
+            compose.runOnIdle {
+                assertEquals(initial.size + 1, vm.state.moves.size)
+                vm.finishBoardFlip(checkNotNull(vm.boardFlipMotion))
+            }
+            compose.waitUntil(10000) { vm.state.moves.size == initial.size + 2 && vm.busy == null }
+            compose.runOnIdle {
+                val reply = checkNotNull(vm.boardMotion)
+                assertNotEquals(motion, reply.id)
+                assertEquals(1, reply.frames.size)
+                vm.finishBoardMotion(reply.id)
+                vm.newGame(false, true, EngineSettings())
+            }
+        }
+    }
+
+    @Test fun undoOrNewGameDiscardsAReplyWaitingForHumanAnimation() {
+        for (newGame in listOf(false, true)) {
+            lateinit var vm: ChessViewModel
+            compose.activityRule.scenario.onActivity { activity ->
+                vm = ChessViewModel(activity.application) {
+                    SavedState(computer = true, engine = EngineSettings(time = 100))
+                }
+            }
+            compose.waitUntil(10000) { vm.loaded }
+            var oldMotion = 0L
+            compose.activityRule.scenario.onActivity {
+                vm.tap(Square.E2)
+                vm.tap(Square.E4)
+                oldMotion = checkNotNull(vm.boardMotion).id
+            }
+            SystemClock.sleep(1000)
+            compose.runOnIdle {
+                assertEquals(listOf("e2e4"), vm.state.moves)
+                if (newGame) vm.newGame(false, true, EngineSettings()) else vm.undo()
+                vm.finishBoardMotion(oldMotion)
+                vm.boardMotion?.let { vm.finishBoardMotion(it.id) }
+            }
+            SystemClock.sleep(250)
+            compose.runOnIdle {
+                assertTrue(vm.state.moves.isEmpty())
+                assertNull(vm.busy)
+                assertNull(vm.error)
+            }
+        }
+    }
 }

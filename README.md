@@ -18,6 +18,9 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   setting skips movement. Flip, resize, reset, new game, and restored saves do
   not replay old moves; interrupted movement cannot change the actual game.
   Board flip rotates the board over 480 ms with the pieces kept upright.
+  The computer may calculate during your move, but its reply is applied only
+  after the current piece movement and board flip have finished. Undo or a new
+  game invalidates any queued reply; reduced motion introduces no extra delay.
 - Saved games, themes, and settings stay on the device.
 - New game and suggestion dialog edits survive screen rotation. PGN sharing
   sends a real `.pgn` file with temporary read permission, not text mislabeled
