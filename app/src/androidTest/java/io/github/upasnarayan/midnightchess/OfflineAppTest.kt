@@ -404,6 +404,10 @@ class OfflineAppTest {
             }
             for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training", "Theme", "About"))
                 assertReachableAction(label)
+            shell("input keyevent KEYCODE_BACK")
+            compose.waitUntil(10000) { compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+            for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training"))
+                compose.onNode(hasText(label) and !hasAnyAncestor(isPopup())).assertIsDisplayed()
             val bitmap = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
             saveValidationArtifact("accessibility-360x800-text-200-percent.png", "image/png") {
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
