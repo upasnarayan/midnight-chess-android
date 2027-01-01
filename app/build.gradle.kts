@@ -5,6 +5,7 @@ plugins {
     kotlin("plugin.serialization")
 }
 
+val releaseSmoke = providers.gradleProperty("releaseSmoke").orNull == "true"
 val network = rootProject.file("engine/networks/nn-61e7af4bb97d.nnue")
 val prepareNetwork by tasks.registering(Exec::class) {
     workingDir(rootDir)
@@ -25,8 +26,8 @@ android {
             ?.takeIf { it.isNotBlank() }?.let {
                 require(it.matches(Regex("[1-9][0-9]*"))) { "PLAY_VERSION_CODE must be a positive whole number." }
                 it.toInt().also { code -> require(code <= 2100000000) { "PLAY_VERSION_CODE exceeds the Play limit." } }
-            } ?: 18
-        versionName = "1.0.0"
+            } ?: 19
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
         externalNativeBuild {
@@ -48,9 +49,16 @@ android {
     sourceSets["main"].assets.srcDir(rootProject.file("licenses"))
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseSmoke) signingConfig = signingConfigs.getByName("debug")
             // Release signing is intentionally supplied by the owner, never committed.
         }
+    }
+    if (releaseSmoke) {
+        testBuildType = "release"
+        sourceSets["androidTest"].java.setSrcDirs(listOf("src/releaseSmoke/java"))
     }
     packaging {
         jniLibs.useLegacyPackaging = false

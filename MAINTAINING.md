@@ -242,6 +242,34 @@ The build artifact contains a debug-signed APK for device testing, an **unsigned
 release AAB, and reports. The debug APK is not a production Play Store release.
 No production signing credentials are present in this repository.
 
+### Optimized releases
+
+Version 1.0.1 (code 19) enables R8 code optimization and resource shrinking.
+The release uses `proguard-android-optimize.txt` plus a narrow rule preserving
+`NativeStockfish.search`, whose exact JNI name is exported by `bridge.cpp`.
+There are no application-wide keep rules; Compose, lifecycle and serialization
+use their libraries' consumer rules. Native Stockfish is still compiled with
+`-O3`; R8 does not optimize C++ or its embedded model. Measure size, startup,
+memory and frame times rather than assuming a particular improvement.
+
+CI builds the actual unsigned optimized release AAB, verifies all three native
+ABIs and the JNI mapping, and archives R8 mapping/shrinking reports for diagnosis.
+It also runs a black-box release test that launches the real activity, plays a
+move against Stockfish and closes/relaunches the activity to restore the save:
+
+```bash
+./gradlew connectedReleaseAndroidTest -PreleaseSmoke=true -Pandroid.injected.build.abi=x86_64
+```
+
+`releaseSmoke` selects only those black-box instrumentation sources (no direct
+references to app classes that could keep otherwise removable code) and opts
+into **debug signing**, not a debuggable build. Never publish that test APK;
+normal `bundleRelease` remains unsigned for the owner's release signing.
+Before publishing, also test the signed release on physical ARMv7/ARM64 devices,
+including cold start, existing saves/settings, training, undo, promotion and PGN
+sharing. Retain `mapping.txt` with each released version for crash deobfuscation.
+This prepares a future release only; it does not change the 1.0.0 bundle in review.
+
 ## Google Play
 
 Application ID: `io.github.upasnarayan.midnightchess`. Choose the permanent ID

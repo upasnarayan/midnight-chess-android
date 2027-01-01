@@ -45,17 +45,29 @@ jobs:
       - name: Install native build tools
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: Build, test and lint
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease --stacktrace
+        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug bundleRelease --stacktrace
       - name: Verify native ABI coverage and loading alignment
         run: |
           python3 -m unittest discover -s scripts -p 'test_verify_native_package.py'
           python3 scripts/verify_native_package.py app/build/outputs/apk/debug/*.apk app/build/outputs/bundle/release/*.aab
+      - name: Verify optimized release JNI mapping
+        run: |
+          test -s app/build/outputs/mapping/release/resources.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          mapping = Path("app/build/outputs/mapping/release/mapping.txt").read_text()
+          name = "io.github.upasnarayan.midnightchess.NativeStockfish"
+          block = mapping.split(f"{name} -> {name}:\n", 1)[1].split("\n\n", 1)[0]
+          assert "java.lang.String search(java.lang.String,int,boolean,int,int,int) -> search" in block
+          print("R8 output and resource shrinking report present; exported JNI class/method names preserved.")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: midnight-chess-android
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/bundle/release/*.aab
+            app/build/outputs/mapping/release/
             app/build/reports/
       - uses: actions/upload-artifact@v4
         with:
@@ -99,6 +111,7 @@ jobs:
             timeout 60s bash -c 'until adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 && adb shell cat /sdcard/window.xml | grep -Eq "New|More options"; do sleep 1; done'
             adb exec-out screencap -p > app/build/reports/androidTests/device.png
             python3 scripts/capture_startup.py
+            ./gradlew connectedReleaseAndroidTest -PreleaseSmoke=true -Pandroid.injected.build.abi=x86_64 --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:
