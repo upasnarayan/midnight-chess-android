@@ -5,7 +5,7 @@
     "Screenshots are unedited native captures.",
     "Alpha17 changes only the launcher icon and version metadata; these alpha16 game screens remain representative.",
     "Milestones use separate demonstration positions, except Undo/Flip which share the same post-Undo position.",
-    "Video and audio are excluded pending explicit user approval."
+    "Video and audio binaries are hosted on releases; latest downloads and checksums are recorded in video-links.json."
   ],
   "assets": [
     {
@@ -267,6 +267,34 @@
       "sha256": "8a867c7cee214522ae696a3a970d92887782b64956d003a0b6f0af68858c6f0b",
       "appVersion": "0.1.0-alpha.16",
       "source": "Original feature graphic with Roboto wordmark and native alpha16 board capture; 4x antialiased export."
+    },
+    {
+      "file": "branding/youtube-thumbnail-1920x1080.png",
+      "kind": "video-branding",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 71931,
+      "sha256": "b61c12d2f0060dcb44e443121ae9c31e2c571f8f5ab06dc9bfacd8e8c4b79ec3",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/releases/download/v0.1.0-alpha.17/midnight-chess-youtube-thumbnail.png"
+    },
+    {
+      "file": "branding/portrait-endcard-1080x1920.png",
+      "kind": "video-branding",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 70887,
+      "sha256": "dbcf4b209c67ba276c88d595a030df77ca9e07a3d0646559b2a29b74e7098f1b",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/releases/download/v0.1.0-alpha.17/midnight-chess-logo-portrait-centered.png"
+    },
+    {
+      "file": "milestones/13-history.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 2400,
+      "bytes": 156501,
+      "sha256": "7e87223f96477a5e78c919fe0578fb4958271679285cf983409284fb82113fde",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53193464092",
+      "appVersion": "0.1.0-alpha.17"
     }
   ]
 }

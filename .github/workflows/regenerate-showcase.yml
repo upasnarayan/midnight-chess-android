@@ -1,0 +1,128 @@
+name: Regenerate showcase
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published app release to record and render
+        required: true
+        default: v1.0.0
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/regenerate-showcase.yml
+      - visual-review/prepare_showcase_render.py
+      - visual-review/test_showcase_render.py
+permissions:
+  contents: read
+concurrency:
+  group: regenerate-showcase
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s visual-review -p 'test_showcase_render.py' -v
+  capture-and-render:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: write
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: review-tools
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve a published main-history release
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        working-directory: review-tools
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          tag = os.environ["RELEASE_TAG"]
+          if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?", tag):
+              raise SystemExit("Select a published versioned app release.")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          release = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/releases/tags/{tag}"]))
+          if release["draft"]:
+              raise SystemExit("A draft app release cannot be recorded.")
+          sha = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/commits/{tag}"]))["sha"]
+          subprocess.run(["git", "merge-base", "--is-ancestor", sha, "origin/main"], check=True)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("sha=" + sha + "\n")
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          submodules: recursive
+          path: app-source
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure capture and editing tools
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          python3 -c 'print("y\n" * 100)' | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m venv render-env
+          render-env/bin/pip install --quiet pillow==13.0.0
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Inject capture-only harness
+        run: |
+          cp review-tools/visual-review/ShowcaseCaptureTest.kt review-tools/visual-review/ShowcaseKeyboard.kt app-source/app/src/androidTest/java/io/github/upasnarayan/midnightchess/
+          cp review-tools/visual-review/showcase-test-manifest.xml app-source/app/src/androidTest/AndroidManifest.xml
+          mkdir -p app-source/app/src/androidTest/res/xml
+          cp review-tools/visual-review/showcase_keyboard.xml app-source/app/src/androidTest/res/xml/
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: false
+          script: |
+            ./app-source/gradlew --project-dir app-source installDebug installDebugAndroidTest -Pandroid.injected.build.abi=x86_64 --stacktrace
+            python3 review-tools/visual-review/capture_showcase.py
+      - name: Render the recorded release
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          render-env/bin/python review-tools/visual-review/prepare_showcase_render.py --captures showcase-evidence --branding review-tools/store-listing-assets/branding --output rendered-showcase --release-tag "$RELEASE_TAG"
+      - name: Publish permanent review downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          suffix="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cp rendered-showcase/midnight-chess-portrait-v6.mp4 "showcase-$suffix.mp4"
+          cp rendered-showcase/midnight-chess-portrait-v6-no-music.mp4 "showcase-$suffix-no-music.mp4"
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "showcase-$suffix.mp4" "showcase-$suffix-no-music.mp4"
+          echo "Review downloads attached to release $RELEASE_TAG. No app rollout or repository-video commit performed." >> "$GITHUB_STEP_SUMMARY"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name | startswith("showcase-")) | .url' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: showcase-review-evidence
+          path: |
+            showcase-evidence/
+            rendered-showcase/native-showcase-v6-chapters.json
+          retention-days: 14
