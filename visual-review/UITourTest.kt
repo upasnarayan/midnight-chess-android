@@ -184,6 +184,14 @@ class UITourTest {
     private fun move(from: String, to: String) { tap(from); tap(to); hold() }
 
     @Test fun recordedTour() {
+        if (InstrumentationRegistry.getArguments().getString("tourOrientation") == "landscape") {
+            compose.activityRule.scenario.onActivity {
+                it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            compose.waitUntil(10000) {
+                compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            }
+        }
         runBlocking { Stockfish(instrumentation.targetContext).prepare() }
         when (chapter) {
             "01-play" -> play()

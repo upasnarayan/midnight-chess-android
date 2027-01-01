@@ -152,6 +152,8 @@ def main():
                 test = subprocess.run(
                     ["adb", "shell", "am", "instrument", "-w", "-e", "class",
                      f"{PACKAGE}.UITourTest", "-e", "tourChapter", chapter,
+                     "-e", "tourOrientation", "landscape" if profile["width"] > profile["height"]
+                     and profile["name"].startswith("phone-") else "unspecified",
                      "-e", "tourStartMs", str(device_started),
                      f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"],
                     text=True, capture_output=True, timeout=165)
