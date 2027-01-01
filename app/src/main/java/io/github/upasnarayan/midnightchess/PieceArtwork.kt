@@ -1,13 +1,17 @@
 package io.github.upasnarayan.midnightchess
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
+import android.util.LruCache
 import androidx.core.graphics.PathParser
 import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.PieceType
 import com.github.bhlangonijr.chesslib.Side
+import kotlin.math.ceil
 
 private enum class Layer { BODY, DETAIL, DOT }
 
@@ -78,8 +82,72 @@ private val artwork = mapOf(
         base)
 )
 
+private const val SUPERSAMPLE = 4
+private const val MAX_SUPERSAMPLED_SIZE = 128
+
+// Evicted bitmaps are not recycled: hardware display lists may still reference them.
+private val rasterCache = object : LruCache<Pair<Piece, Int>, Bitmap>(4 * 1024 * 1024) {
+    override fun sizeOf(key: Pair<Piece, Int>, value: Bitmap) = value.byteCount
+}
+
 internal fun drawPieceArtwork(canvas: Canvas, piece: Piece, width: Float, height: Float) {
     if (piece == Piece.NONE || width <= 0f || height <= 0f) return
+    val side = minOf(width, height)
+    val size = ceil(side).toInt()
+    if (size > MAX_SUPERSAMPLED_SIZE) {
+        drawPieceVectors(canvas, piece, width, height)
+        return
+    }
+    val key = piece to size
+    val bitmap = rasterCache.get(key) ?: supersample(piece, size).also { rasterCache.put(key, it) }
+    val left = (width - side) / 2
+    val top = (height - side) / 2
+    canvas.drawBitmap(bitmap, null, RectF(left, top, left + side, top + side), Paint(Paint.FILTER_BITMAP_FLAG))
+}
+
+private fun supersample(piece: Piece, size: Int): Bitmap {
+    val largeSize = size * SUPERSAMPLE
+    val source = IntArray(largeSize * largeSize)
+    val large = Bitmap.createBitmap(largeSize, largeSize, Bitmap.Config.ARGB_8888)
+    try {
+        drawPieceVectors(Canvas(large), piece, largeSize.toFloat(), largeSize.toFloat())
+        large.getPixels(source, 0, largeSize, 0, 0, largeSize, largeSize)
+    } finally { large.recycle() }
+
+    val samples = IntArray(SUPERSAMPLE * SUPERSAMPLE)
+    val pixels = IntArray(size * size) { index ->
+        val x = index % size * SUPERSAMPLE
+        val y = index / size * SUPERSAMPLE
+        for (row in 0 until SUPERSAMPLE) {
+            val start = (y + row) * largeSize + x
+            source.copyInto(samples, row * SUPERSAMPLE, start, start + SUPERSAMPLE)
+        }
+        averageArgb(samples)
+    }
+    return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+}
+
+// Weighting RGB by alpha keeps transparent samples from darkening the edges.
+internal fun averageArgb(samples: IntArray): Int {
+    var alpha = 0
+    var red = 0
+    var green = 0
+    var blue = 0
+    for (color in samples) {
+        val a = color ushr 24
+        alpha += a
+        red += (color shr 16 and 0xff) * a
+        green += (color shr 8 and 0xff) * a
+        blue += (color and 0xff) * a
+    }
+    val averageAlpha = (alpha + samples.size / 2) / samples.size
+    if (averageAlpha == 0) return 0
+    val half = alpha / 2
+    return (averageAlpha shl 24) or ((red + half) / alpha shl 16) or
+        ((green + half) / alpha shl 8) or ((blue + half) / alpha)
+}
+
+private fun drawPieceVectors(canvas: Canvas, piece: Piece, width: Float, height: Float) {
     val shapes = checkNotNull(artwork[piece.pieceType])
     val white = piece.pieceSide == Side.WHITE
     val fill = if (white) 0xfff5f0df.toInt() else 0xff26312d.toInt()

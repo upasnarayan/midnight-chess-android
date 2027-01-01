@@ -23,6 +23,9 @@ Staunton-style vector artwork (`PieceArtwork.kt`), not Unicode glyphs or device
 fonts. It is not shared with the web app. Explicit side colors remain
 consistent even on devices whose chess symbols are rendered as color emoji.
 The same renderer covers the board, captures, moving pieces and promotion icons.
+To smooth small glyphs, rasters up to 128 px are drawn at 4x and reduced with an
+alpha-weighted 4x4 average. A 4 MiB LRU cache holds them by piece and pixel size,
+with transparent backgrounds. Larger sizes draw the vector paths directly.
 
 - Play the computer or another person on the same device. No accounts or server.
 - Stockfish only, without an engine selector or custom weakening.
