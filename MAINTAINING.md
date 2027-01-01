@@ -5,7 +5,16 @@ For the player-facing overview and installation instructions, see [README.md](RE
 
 Native, offline chess built with Kotlin, Jetpack Compose, and Stockfish 19 Lite.
 This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
-64-bit ARM phones and x86-64 emulators are supported.
+Build targets are 32-bit ARM (`armeabi-v7a`), 64-bit ARM (`arm64-v8a`),
+and x86-64 (`x86_64`). ARMv7 packaging covers 32-bit Android installations
+such as the Galaxy J6 even when the processor supports 64-bit instructions.
+
+`scripts/verify_native_package.py` checks APK/AAB ABI coverage, native dependency
+architectures, embedded model copies, ELF load alignment, and direct APK loading.
+Run `python3 -m unittest discover -s scripts -p 'test_verify_native_package.py'`
+for focused checker tests. CI emulator execution uses x86-64, not ARMv7;
+successful cross-compilation and packaging do not replace an offline engine
+test on a physical 32-bit ARM device.
 
 ## Implementation details
 

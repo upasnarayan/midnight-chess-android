@@ -16,7 +16,9 @@ for its features. It is a separate app with its own layout.
 3. Choose **New**, select **Computer** or **Local**, and start playing.
 
 Current released alphas require **Android 8.0 or later and a compatible 64-bit
-Android device**. Support for 32-bit Android phones is being prepared separately.
+Android device**. The proposed alpha 15 adds 32-bit ARM support, including
+32-bit Android installations such as the Galaxy J6; physical-device testing
+is still required before claiming verified compatibility.
 You do not need Android Studio or any developer tools.
 
 These are early test builds, not a public Google Play production release.
