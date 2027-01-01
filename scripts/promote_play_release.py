@@ -156,10 +156,10 @@ def main():
         if dry_run == "true":
             print(f"Dry run validated version {code} from {commit} as {status}; no edit committed.")
             return
-        query = urlencode({"changesNotSentForReview": "true" if status == "draft" else "false"})
-        request_json(url + ":commit?" + query, "POST", {}, token)
+        request_json(url + ":commit", "POST", {}, token)
         committed = True
         print(f"Committed production {status} for version {code}, source {commit}.")
+        print("Google may automatically send eligible changes for review; review deferral is not requested.")
         if status == "draft":
             print("No public rollout requested. Complete listing requirements and review the draft in Play Console.")
         else:

@@ -77,7 +77,7 @@ class PromotionTest(unittest.TestCase):
         self.assertFalse(any(":commit" in url for url, _, _ in calls))
         self.assertEqual("DELETE", calls[-1][1])
 
-    def test_draft_commit_does_not_submit_changes_for_review(self):
+    def test_commit_omits_review_parameter_for_both_release_statuses(self):
         calls = []
 
         def request(url, method="GET", data=None, token=None):
@@ -91,13 +91,52 @@ class PromotionTest(unittest.TestCase):
         env = {"GITHUB_REF": "refs/heads/main", "DRY_RUN": "false",
                "RELEASE_STATUS": "draft", "RELEASE_TAG": "v0.1.0-alpha.17",
                "GITHUB_REPOSITORY": "owner/repo", "PLAY_SERVICE_ACCOUNT_JSON": "{}"}
-        with patch.dict("os.environ", env), \
-                patch.object(promote_play_release, "verified_release", return_value=("a" * 40, 17, "0.1.0-alpha.17")), \
-                patch.object(promote_play_release, "access_token", return_value="test-token"), \
-                patch.object(promote_play_release, "request_json", side_effect=request):
-            promote_play_release.main()
-        self.assertTrue(any(":commit?changesNotSentForReview=true" in url for url, _, _ in calls))
-        self.assertFalse(any(method == "DELETE" for _, method, _ in calls))
+        for status in ("draft", "completed"):
+            with self.subTest(status=status):
+                calls.clear()
+                env["RELEASE_STATUS"] = status
+                with patch.dict("os.environ", env), \
+                        patch.object(promote_play_release, "verified_release", return_value=("a" * 40, 17, "0.1.0-alpha.17")), \
+                        patch.object(promote_play_release, "access_token", return_value="test-token"), \
+                        patch.object(promote_play_release, "request_json", side_effect=request):
+                    promote_play_release.main()
+                commits = [(url, method, data) for url, method, data in calls if ":commit" in url]
+                self.assertEqual([(promote_play_release.API + "/applications/" +
+                                   promote_play_release.PACKAGE + "/edits/edit-1:commit",
+                                   "POST", {})], commits)
+                self.assertTrue(any(url.endswith(":validate") for url, _, _ in calls))
+                production = next(data for url, _, data in calls if url.endswith("/tracks/production"))
+                self.assertEqual(status, production["releases"][0]["status"])
+                self.assertFalse(any(method == "DELETE" for _, method, _ in calls))
+
+    def test_google_api_failure_surfaces_and_deletes_uncommitted_edit(self):
+        for stage in (":validate", ":commit"):
+            with self.subTest(stage=stage):
+                calls = []
+
+                def request(url, method="GET", data=None, token=None):
+                    calls.append((url, method))
+                    if url.endswith("/edits"):
+                        return {"id": "edit-1"}
+                    if url.endswith("/tracks"):
+                        return {"tracks": self.source()}
+                    if stage in url:
+                        raise RuntimeError("Google API HTTP 400: rejected edit")
+                    return {}
+
+                env = {"GITHUB_REF": "refs/heads/main", "DRY_RUN": "false",
+                       "RELEASE_STATUS": "draft", "RELEASE_TAG": "v0.1.0-alpha.17",
+                       "GITHUB_REPOSITORY": "owner/repo", "PLAY_SERVICE_ACCOUNT_JSON": "{}"}
+                with patch.dict("os.environ", env), \
+                        patch.object(promote_play_release, "verified_release", return_value=("a" * 40, 17, "0.1.0-alpha.17")), \
+                        patch.object(promote_play_release, "access_token", return_value="test-token"), \
+                        patch.object(promote_play_release, "request_json", side_effect=request), \
+                        self.assertRaisesRegex(RuntimeError, "Google API HTTP 400: rejected edit"):
+                    promote_play_release.main()
+                self.assertEqual("DELETE", calls[-1][1])
+                self.assertEqual(1, sum(stage in url for url, _ in calls))
+                if stage == ":validate":
+                    self.assertFalse(any(":commit" in url for url, _ in calls))
 
 
 if __name__ == "__main__":
