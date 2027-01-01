@@ -86,4 +86,5 @@ def validate(repo, commit, get=api, listing=list_api):
 
 
 if __name__ == "__main__":
-    print(json.dumps(validate(os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"])))
+    print(json.dumps(validate(os.environ["GITHUB_REPOSITORY"],
+                              os.environ.get("RELEASE_COMMIT") or os.environ["GITHUB_SHA"])))

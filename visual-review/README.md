@@ -127,6 +127,11 @@ If GitHub clears a workflow run's PR associations after merging, the guard
 requires the persistent GitHub Actions evidence comment on that PR to identify
 the exact successful run and tested head. Manual runs and user-written evidence
 comments cannot substitute for the workflow's comment.
+For recovery after an infrastructure fix, manually run **Release approved app
+version** on `main` with the original exact `merged_commit`, first in dry-run
+mode. The guard still requires that commit's merged PR, successful screenshot
+evidence and approval. Version metadata and the release tag target come from
+that commit, not newer app changes.
 Only after the app PR is approved and merged to `main` does a new app version
 create a GitHub release and dispatch Internal testing. Neither PR is merged
 automatically by this review workflow. CI-only changes do not publish an app.

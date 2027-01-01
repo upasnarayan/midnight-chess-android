@@ -8,6 +8,11 @@ on:
       - rules/**
   workflow_dispatch:
     inputs:
+      merged_commit:
+        description: Exact approved merge commit to recover (blank uses the current main commit)
+        type: string
+        required: false
+        default: ''
       dry_run:
         description: Check version metadata only; do not create a release or publish to Play
         type: boolean
@@ -23,9 +28,11 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      RELEASE_COMMIT: ${{ inputs.merged_commit || github.sha }}
     steps:
       - uses: actions/checkout@v4
-      - name: Require merged PR, exact-commit visual evidence, and GIF approval
+      - name: Require merged PR, exact-commit visual evidence, and screenshot approval
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 visual-review/release_guard.py
@@ -35,12 +42,16 @@ jobs:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, re, subprocess
+          import json, os, re, subprocess
 
           def gh(*args):
               return subprocess.check_output(["gh", *args], text=True)
 
-          text = pathlib.Path("app/build.gradle.kts").read_text()
+          commit = os.environ["RELEASE_COMMIT"]
+          if not re.fullmatch(r"[0-9a-f]{40,64}", commit):
+              raise SystemExit("An exact hexadecimal merge commit is required.")
+          subprocess.run(["git", "fetch", "--no-tags", "origin", commit], check=True)
+          text = subprocess.check_output(["git", "show", f"{commit}:app/build.gradle.kts"], text=True)
           name = re.search(r'^\s*versionName\s*=\s*"([^"]+)"', text, re.MULTILINE)
           if not name or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?", name[1]):
               raise SystemExit("A supported versionName is required.")
@@ -50,9 +61,9 @@ jobs:
           if any(item["tag_name"] == tag for page in releases for item in page):
               print(f"{tag} already exists. This merge does not create another app release.")
           elif os.environ["DRY_RUN"] == "true":
-              print(f"Dry run: would release {tag} from {os.environ['GITHUB_SHA']} and dispatch Internal testing.")
+              print(f"Dry run: would release {tag} from {commit} and dispatch Internal testing.")
           else:
-              command = ["gh", "release", "create", tag, "--repo", repo, "--target", os.environ["GITHUB_SHA"],
+              command = ["gh", "release", "create", tag, "--repo", repo, "--target", commit,
                          "--title", "Midnight Chess Android " + name[1], "--generate-notes"]
               if "-" in name[1]:
                   command.append("--prerelease")
