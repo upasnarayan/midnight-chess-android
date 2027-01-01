@@ -3,34 +3,26 @@ package io.github.upasnarayan.midnightchess
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.os.SystemClock
+import android.util.Log
+import androidx.test.platform.app.InstrumentationRegistry
 import com.github.bhlangonijr.chesslib.Piece
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PieceArtworkTest {
-    @Test fun transparentSamplesReduceAlphaWithoutDarkeningColor() {
-        val samples = IntArray(16) { if (it < 4) 0xfff5f0df.toInt() else Color.TRANSPARENT }
-        assertEquals(Color.argb(64, 0xf5, 0xf0, 0xdf), averageArgb(samples))
-        // Hidden RGB in a fully transparent sample must not tint the result.
-        assertEquals(Color.argb(128, 200, 100, 50),
-            averageArgb(intArrayOf(Color.argb(255, 200, 100, 50), Color.argb(0, 0, 0, 255))))
-    }
-
-    @Test fun colorsAreWeightedByAlphaAndInvisibleResultsAreCleared() {
-        assertEquals(Color.argb(192, 133, 167, 183),
-            averageArgb(intArrayOf(Color.argb(128, 200, 100, 50), Color.argb(255, 100, 200, 250))))
-        val faint = IntArray(16).also { it[0] = Color.argb(7, 255, 255, 255) }
-        assertEquals(0, averageArgb(faint))
-    }
-
     @Test fun everyPieceHasExplicitSideColorsAndMatchingSilhouettesAtBoardAndIconSizes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val artwork = PieceArtwork.get(context)
         val pairs = listOf(Piece.WHITE_PAWN to Piece.BLACK_PAWN, Piece.WHITE_ROOK to Piece.BLACK_ROOK,
             Piece.WHITE_KNIGHT to Piece.BLACK_KNIGHT, Piece.WHITE_BISHOP to Piece.BLACK_BISHOP,
             Piece.WHITE_QUEEN to Piece.BLACK_QUEEN, Piece.WHITE_KING to Piece.BLACK_KING)
         for (size in listOf(18, 40, 88, 128, 129)) for ((white, black) in pairs) {
             fun render(piece: Piece) = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
-                drawPieceArtwork(Canvas(it), piece, size.toFloat(), size.toFloat())
+                artwork.draw(Canvas(it), piece, size.toFloat(), size.toFloat())
             }
             val light = render(white)
             val dark = render(black)
@@ -55,5 +47,38 @@ class PieceArtworkTest {
                 assertTrue("$black must retain a visible dark fill at $size: $blackFill pixels", blackFill > size * size / 100)
             } finally { light.recycle(); dark.recycle() }
         }
+        val benchmark = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(benchmark)
+            val original = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = Typeface.DEFAULT
+                textSize = 80f * .92f
+                strokeWidth = 80f * .035f
+                textAlign = Paint.Align.CENTER
+            }
+            val glyph = "\u265e"
+            val baseline = 40f - (original.ascent() + original.descent()) / 2
+            fun originalDraw() {
+                original.style = Paint.Style.STROKE
+                original.color = 0xff26312d.toInt()
+                canvas.drawText(glyph, 40f, baseline, original)
+                original.style = Paint.Style.FILL
+                original.color = 0xfff5f0df.toInt()
+                canvas.drawText(glyph, 40f, baseline, original)
+            }
+            repeat(500) {
+                originalDraw()
+                artwork.draw(canvas, Piece.WHITE_KNIGHT, 80f, 80f)
+            }
+            val startOriginal = SystemClock.elapsedRealtimeNanos()
+            repeat(4000) { originalDraw() }
+            val originalNs = SystemClock.elapsedRealtimeNanos() - startOriginal
+            val startBundled = SystemClock.elapsedRealtimeNanos()
+            repeat(4000) { artwork.draw(canvas, Piece.WHITE_KNIGHT, 80f, 80f) }
+            val bundledNs = SystemClock.elapsedRealtimeNanos() - startBundled
+            Log.i("MidnightChessTest", "Warm software-Canvas draw comparison, 4000 knights: " +
+                "original=${originalNs / 1000000.0}ms, bundled=${bundledNs / 1000000.0}ms. " +
+                "Diagnostic only; not a physical-device frame-time benchmark.")
+        } finally { benchmark.recycle() }
     }
 }

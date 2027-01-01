@@ -457,7 +457,8 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 }
                 "licenses" -> AppDialog("Licenses", { dialog = "about" }) {
                     val licenses = remember(context) {
-                        listOf("NOTICE.txt", "STOCKFISH-GPL-3.0.txt", "CHESSLIB-APACHE-2.0.txt").map { file ->
+                        listOf("NOTICE.txt", "STOCKFISH-GPL-3.0.txt", "CHESSLIB-APACHE-2.0.txt",
+                            "CHESS-FONT-OFL.txt").map { file ->
                             context.assets.open(file).bufferedReader().use { it.readText() }
                         }
                     }
@@ -614,7 +615,7 @@ private fun SelectionText(text: String) {
 @Composable
 private fun GameStatus(vm: ChessViewModel) {
     val board = remember(vm.state.moves) { vm.board }
-    val gameOver = board.finished
+    val gameOver = vm.finished
     val finished = gameOver && vm.busy == null
     val background = when {
         !finished -> Color.Transparent
@@ -633,7 +634,6 @@ private fun GameStatus(vm: ChessViewModel) {
             animatePieceMovement(duration = 650) { reveal = it }
         } else reveal = 1f
     }
-    val visibleReveal = if (gameOver && !previouslyFinished && animations) 0f else reveal
     val hint = vm.hint?.takeIf { vm.busy == null && !gameOver }
     val san = remember(vm.state.moves, hint) { hint?.let { sanHistory(vm.state.moves + it).last() } }
     val statusText = vm.busy ?: board.resultLabel(vm.state.computer, vm.state.humanWhite)
@@ -652,7 +652,11 @@ private fun GameStatus(vm: ChessViewModel) {
         .clip(RoundedCornerShape(6.dp))
         .background(if (finished) Color(0xffadb4af) else Color.Transparent)
         .drawWithContent {
-            if (finished) clipRect(right = size.width * visibleReveal) { drawRect(background) }
+            // Animation state is read here so reveal frames only redraw instead of recomposing the status.
+            if (finished) {
+                val visibleReveal = if (gameOver && !previouslyFinished && animations) 0f else reveal
+                clipRect(right = size.width * visibleReveal) { drawRect(background) }
+            }
             drawContent()
         }
         .padding(horizontal = if (finished) 8.dp else 0.dp)
@@ -686,7 +690,7 @@ private fun NarrowActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
                     val enabled = when (label) {
                         "Undo" -> vm.state.moves.isNotEmpty() &&
                             !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1)
-                        "Suggest" -> vm.busy == null && !vm.computerTurn && !vm.board.finished
+                        "Suggest" -> vm.busy == null && !vm.computerTurn && !vm.finished
                         else -> true
                     }
                     DialogAction(label, {
@@ -715,7 +719,7 @@ private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit, sho
     val colors = MaterialTheme.colorScheme
     val canUndo = vm.state.moves.isNotEmpty() &&
         !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1)
-    val canSuggest = vm.busy == null && !vm.computerTurn && !vm.board.finished
+    val canSuggest = vm.busy == null && !vm.computerTurn && !vm.finished
     val outlinedColors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary,
         disabledContentColor = colors.onSurface.copy(alpha = .55f))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -800,7 +804,7 @@ private fun MainActions(vm: ChessViewModel, showDialog: (String) -> Unit, spacio
                 DialogAction("Undo", { onAction(); vm.undo() }, enabled = vm.state.moves.isNotEmpty() &&
                     !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1),
                     modifier = Modifier.weight(1f), outlined = true, compact = true)
-                DialogAction("Suggest", { onAction(); vm.suggest() }, enabled = vm.busy == null && !vm.computerTurn && !vm.board.finished,
+                DialogAction("Suggest", { onAction(); vm.suggest() }, enabled = vm.busy == null && !vm.computerTurn && !vm.finished,
                     modifier = Modifier.weight(1f), outlined = true, compact = true)
                 DialogAction("New", { showDialog("new") }, modifier = Modifier.weight(1f)
                     .semantics { contentDescription = "New game" }, compact = true)
@@ -832,7 +836,10 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
     val flipMotion = vm.boardFlipMotion
     var flipProgress by remember(flipMotion) { mutableFloatStateOf(if (flipMotion == null) 1f else 0f) }
     val flipping = animationsEnabled && flipMotion != null
-    val boardAngle = if (flipping) 180f * (1f - flipProgress) else 0f
+    // Read only inside graphicsLayer blocks so flip frames update layers without recomposing the board.
+    val boardAngle by remember(flipMotion, flipping) {
+        derivedStateOf { if (flipping) 180f * (1f - flipProgress) else 0f }
+    }
     LaunchedEffect(flipMotion, animationsEnabled) {
         val id = flipMotion ?: return@LaunchedEffect
         if (animationsEnabled) animatePieceMovement { flipProgress = it }
@@ -861,7 +868,7 @@ fun BoardArea(vm: ChessViewModel, palette: BoardPalette, modifier: Modifier = Mo
         }
     }
     val board = remember(vm.state.moves) { vm.board }
-    val finished = remember(board) { board.finished }
+    val finished = vm.finished
     val computerTurn = vm.state.computer && (board.sideToMove == Side.WHITE) != vm.state.humanWhite && !finished
     val lastWhite = vm.state.moves.filterIndexed { index, _ -> index % 2 == 0 }.lastOrNull()
     val lastBlack = vm.state.moves.filterIndexed { index, _ -> index % 2 == 1 }.lastOrNull()
@@ -1070,17 +1077,18 @@ private fun Legend(color: Color, label: String) {
 
 @Composable
 private fun PieceDrawing(piece: Piece, modifier: Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val artwork = remember(context.applicationContext) { PieceArtwork.get(context) }
     Canvas(modifier) {
-        drawPieceArtwork(drawContext.canvas.nativeCanvas, piece, size.width, size.height)
+        artwork.draw(drawContext.canvas.nativeCanvas, piece, size.width, size.height)
     }
 }
 
 @Composable
 private fun TrainingTools(vm: ChessViewModel, onSuggest: () -> Unit, onReset: () -> Unit, onSettings: () -> Unit) {
-    val board = remember(vm.state.moves) { vm.board }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             DialogAction("Suggest move", onSuggest, outlined = true,
-                enabled = vm.busy == null && !vm.computerTurn && !board.finished)
+                enabled = vm.busy == null && !vm.computerTurn && !vm.finished)
             DialogAction("Reset to last good move", onReset, outlined = true,
                 enabled = vm.busy == null && !vm.computerTurn && vm.state.moves.isNotEmpty())
             DialogAction("Suggestion settings", onSettings, outlined = true, enabled = vm.busy == null)

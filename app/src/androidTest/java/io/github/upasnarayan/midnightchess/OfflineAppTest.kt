@@ -56,6 +56,31 @@ class OfflineAppTest {
         assertTrue(replay(emptyList()).legalMoves().any { it.uci() == limited.move })
     }
 
+    @Test fun replayedBoardIsReusedUntilTheMoveHistoryChanges() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle {
+            vm.newGame(false, true, EngineSettings())
+            val start = vm.board
+            assertSame(start, vm.board)
+            vm.flip()
+            assertSame("Display settings must not replay the game", start, vm.board)
+            for (square in listOf(Square.F2, Square.F3, Square.E7, Square.E5, Square.G2, Square.G4)) vm.tap(square)
+            assertNotSame(start, vm.board)
+            assertFalse(vm.finished)
+            vm.tap(Square.D8)
+            vm.tap(Square.H4)
+            assertTrue(vm.finished)
+            assertTrue(vm.board.isMated)
+            vm.undo()
+            assertFalse(vm.finished)
+            assertEquals(replay(vm.state.moves).fen, vm.board.fen)
+            vm.newGame(false, true, EngineSettings())
+            assertEquals("A new game must not reuse the old replay", start.fen, vm.board.fen)
+        }
+    }
+
     @Test fun promotionIconGridOffersAllFourPiecesForBothColors() {
         lateinit var vm: ChessViewModel
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }

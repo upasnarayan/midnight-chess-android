@@ -143,6 +143,23 @@ class GameTest {
         assertEquals(Piece.WHITE_PAWN, unpromoted.pieces[Square.B7])
     }
 
+    @Test fun twoPlyUndoAcrossSpecialMovesMatchesReplayingEachEarlierPosition() {
+        for (history in listOf(
+            listOf("e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1", "f6e4"),
+            listOf("e2e4", "a7a6", "e4e5", "d7d5", "e5d6", "c7d6"),
+            listOf("a2a4", "h7h5", "a4a5", "h5h4", "a5a6", "h4h3", "a6b7", "h3g2", "b7a8q", "g2h1n")
+        )) {
+            val frames = moveFrames(history, history.dropLast(2))
+            for ((frame, size) in frames.zip(listOf(history.size - 1, history.size - 2))) {
+                val expected = replay(history.take(size))
+                Square.values().filter { it != Square.NONE }.forEach {
+                    assertEquals("$history $it", expected.getPiece(it), frame.pieces[it])
+                }
+            }
+            assertEquals(2, frames.size)
+        }
+    }
+
     @Test fun playableMinorPieceEndingsMustNotEndBeforePossibleCheckmate() {
         for (fen in listOf(
             "8/8/8/8/1n6/8/B7/K1k5 b - - 2 1",
