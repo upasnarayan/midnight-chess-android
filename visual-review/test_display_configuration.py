@@ -11,6 +11,7 @@ class DisplayConfigurationTest(unittest.TestCase):
             })
             self.assertIn(("shell", "wm", "size", f"{height * 2}x{width * 2}"), commands)
             self.assertIn(("shell", "settings", "put", "system", "user_rotation", "1"), commands)
+            self.assertEqual(("shell", "wm", "user-rotation", "lock", "1"), commands[-1])
 
     def test_portrait_and_tablet_keep_requested_display_orientation(self):
         for name, width, height, density in (
@@ -24,3 +25,4 @@ class DisplayConfigurationTest(unittest.TestCase):
             self.assertIn(("shell", "wm", "size",
                            f"{round(width * density / 160)}x{round(height * density / 160)}"), commands)
             self.assertIn(("shell", "settings", "put", "system", "user_rotation", "0"), commands)
+            self.assertEqual(("shell", "wm", "user-rotation", "lock", "0"), commands[-1])

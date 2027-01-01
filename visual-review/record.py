@@ -33,6 +33,7 @@ def display_configuration(profile):
         ("shell", "settings", "put", "system", "accelerometer_rotation", "0"),
         ("shell", "settings", "put", "system", "user_rotation", "1" if rotate else "0"),
         ("shell", "wm", "density", str(profile["density"])),
+        ("shell", "wm", "user-rotation", "lock", "1" if rotate else "0"),
     ]
 
 
@@ -193,6 +194,11 @@ def main():
     finally:
         cleanup = []
         commands = [("shell", "wm", "size", "reset"), ("shell", "wm", "density", "reset")]
+        if original_auto_rotation == "1":
+            commands.append(("shell", "wm", "user-rotation", "free"))
+        else:
+            commands.append(("shell", "wm", "user-rotation", "lock",
+                             original_rotation if original_rotation in ("0", "1", "2", "3") else "0"))
         for namespace, name, value in (("system", "font_scale", original_font),
                                        ("global", "animator_duration_scale", original_motion),
                                        ("system", "user_rotation", original_rotation),
