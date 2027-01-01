@@ -994,6 +994,47 @@ class OfflineAppTest {
         }
     }
 
+    @Test fun licensesAreReadableOfflineAndReturnToAboutWithoutChangingTheGame() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle {
+            vm.newGame(false, true, EngineSettings())
+            vm.tap(Square.E2)
+            vm.tap(Square.E4)
+        }
+        val original = vm.state
+        mainNode("About").performClick()
+        dialogNode("Read licenses").performScrollTo().performClick()
+        assertWiderDialogFits("Licenses")
+        compose.onNodeWithContentDescription("Close About Midnight Chess").assertDoesNotExist()
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithContentDescription("Close Licenses").fetchSemanticsNodes().isNotEmpty()
+        }
+        val context = compose.activity
+        for (file in listOf("NOTICE.txt", "STOCKFISH-GPL-3.0.txt", "CHESSLIB-APACHE-2.0.txt")) {
+            val text = context.assets.open(file).bufferedReader().use { it.readText() }
+            compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Close About Midnight Chess").assertIsDisplayed()
+        dialogNode("Read licenses").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed()
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithContentDescription("Close About Midnight Chess").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Close Licenses").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close About Midnight Chess").performClick()
+        compose.onNodeWithTag("chessboard").assertIsDisplayed()
+        compose.runOnIdle {
+            val restored = ViewModelProvider(compose.activity)[ChessViewModel::class.java]
+            assertEquals(original, restored.state)
+        }
+    }
+
     @Test fun difficultySliderUsesNativeSkillAndAdvancedEloIsExplicitlyOptIn() {
         lateinit var vm: ChessViewModel
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
@@ -1046,14 +1087,15 @@ class OfflineAppTest {
             compose.waitForIdle()
             mainNode("About").performClick()
             dialogNode("Read licenses").performScrollTo().performClick()
-            val dialog = compose.onNodeWithTag("dialog-About Midnight Chess").getUnclippedBoundsInRoot()
+            val dialog = compose.onNodeWithTag("dialog-Licenses").getUnclippedBoundsInRoot()
             assertTrue("Long dialogs must be allowed past the former 650dp height cap",
                 dialog.bottom - dialog.top > 650.dp)
-            assertWiderDialogFits("About Midnight Chess")
-            val close = compose.onNodeWithContentDescription("Close About Midnight Chess")
+            assertWiderDialogFits("Licenses")
+            val close = compose.onNodeWithContentDescription("Close Licenses")
                 .assertIsDisplayed().getUnclippedBoundsInRoot()
             assertTrue(close.top >= dialog.top && close.bottom <= dialog.bottom)
-            compose.onNodeWithTag("dialog-body-About Midnight Chess").performTouchInput { swipeUp() }
+            compose.onNodeWithTag("dialog-body-Licenses").performTouchInput { swipeUp() }
+            compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed().performClick()
             compose.onNodeWithContentDescription("Close About Midnight Chess").assertIsDisplayed().performClick()
         } finally { shell("wm size reset") }
     }

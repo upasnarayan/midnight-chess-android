@@ -371,7 +371,10 @@ rules-library source are pinned git submodules:
 - Chesslib 1.3.7 (`2e9b4e1a71a84d4fe147e762cf39c82a8cd4c251`), Apache 2.0.
 
 `licenses/NOTICE.txt` records provenance. Build preparation bundles their license
-texts; the app exposes them under About. JNI/CMake integration and all app code
+texts; **About → Read licenses** opens a separate scrollable Licenses dialog,
+like Privacy policy. Its close button and Android Back return to About without
+changing the game. The bundled notices and license texts remain available offline
+and selectable. JNI/CMake integration and all app code
 are here. When distributing binaries, supply the matching complete corresponding
 source (including submodules, build files and engine network) under the applicable
 licenses, not only an unrelated latest source branch. Preserve notices.
