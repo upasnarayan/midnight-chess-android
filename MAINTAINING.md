@@ -18,8 +18,9 @@ test on a physical 32-bit ARM device.
 
 ## Implementation details
 
-Chess pieces and the header knight use project-authored vector geometry from
-the web app, not Unicode glyphs or device fonts. Explicit side colors remain
+Chess pieces and the header knight use the Android app's own classic-inspired,
+Staunton-style vector artwork (`PieceArtwork.kt`), not Unicode glyphs or device
+fonts. It is not shared with the web app. Explicit side colors remain
 consistent even on devices whose chess symbols are rendered as color emoji.
 The same renderer covers the board, captures, moving pieces and promotion icons.
 
