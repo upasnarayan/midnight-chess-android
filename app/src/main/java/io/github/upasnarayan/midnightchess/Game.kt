@@ -44,9 +44,11 @@ data class SavedState(
     }
 }
 
+private val uciMove = Regex("[a-h][1-8][a-h][1-8][qrbn]?")
+
 fun replay(moves: List<String>): Board = Board().apply {
     moves.forEach { uci ->
-        require(Regex("[a-h][1-8][a-h][1-8][qrbn]?").matches(uci)) { "Invalid saved move." }
+        require(uciMove.matches(uci)) { "Invalid saved move." }
         val move = Move(uci, sideToMove)
         require(legalMoves().contains(move) && doMove(move, true)) { "Illegal saved move: $uci" }
     }

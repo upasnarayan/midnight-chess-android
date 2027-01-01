@@ -56,6 +56,31 @@ class OfflineAppTest {
         assertTrue(replay(emptyList()).legalMoves().any { it.uci() == limited.move })
     }
 
+    @Test fun replayedBoardIsReusedUntilTheMoveHistoryChanges() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle {
+            vm.newGame(false, true, EngineSettings())
+            val start = vm.board
+            assertSame(start, vm.board)
+            vm.flip()
+            assertSame("Display settings must not replay the game", start, vm.board)
+            for (square in listOf(Square.F2, Square.F3, Square.E7, Square.E5, Square.G2, Square.G4)) vm.tap(square)
+            assertNotSame(start, vm.board)
+            assertFalse(vm.finished)
+            vm.tap(Square.D8)
+            vm.tap(Square.H4)
+            assertTrue(vm.finished)
+            assertTrue(vm.board.isMated)
+            vm.undo()
+            assertFalse(vm.finished)
+            assertEquals(replay(vm.state.moves).fen, vm.board.fen)
+            vm.newGame(false, true, EngineSettings())
+            assertEquals("A new game must not reuse the old replay", start.fen, vm.board.fen)
+        }
+    }
+
     @Test fun promotionIconGridOffersAllFourPiecesForBothColors() {
         lateinit var vm: ChessViewModel
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
@@ -173,7 +198,7 @@ class OfflineAppTest {
                 val badge = compose.onNodeWithTag("brand-badge").assertIsDisplayed().captureToImage().toPixelMap()
                 assertEquals("Badge must follow $hex", accent.toArgb(), badge[badge.width / 2, 2].toArgb())
                 assertTrue("The knight must be visible", (0 until badge.height).any { y ->
-                    (0 until badge.width).any { x -> badge[x, y].toArgb() == 0xff141817.toInt() }
+                    (0 until badge.width).any { x -> badge[x, y].toArgb() == 0xff26312d.toInt() }
                 })
                 val wordmark = compose.onNodeWithTag("brand-wordmark").assertIsDisplayed()
                 val layouts = mutableListOf<TextLayoutResult>()

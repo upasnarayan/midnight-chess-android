@@ -49,8 +49,20 @@ class ChessViewModel @JvmOverloads constructor(
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private var task: Job? = null
     private var generation = 0
-    val board: Board get() = replay(state.moves)
-    val computerTurn: Boolean get() = state.computer && (state.moves.size % 2 == 0) != state.humanWhite && !board.finished
+    private class Position(val moves: List<String>) {
+        val board: Board = replay(moves)
+        val finished: Boolean by lazy { board.finished }
+    }
+    @Volatile private var replayed: Position? = null
+    // Histories are replaced, never edited in place, so list identity tells whether the replay is current.
+    private val position: Position get() {
+        val moves = state.moves
+        return replayed?.takeIf { it.moves === moves } ?: Position(moves).also { replayed = it }
+    }
+    // Shared by all readers until the history changes, so callers must not mutate it.
+    val board: Board get() = position.board
+    val finished: Boolean get() = position.finished
+    val computerTurn: Boolean get() = state.computer && (state.moves.size % 2 == 0) != state.humanWhite && !finished
 
     init {
         viewModelScope.launch {
@@ -147,7 +159,7 @@ class ChessViewModel @JvmOverloads constructor(
     }
     fun tap(square: Square) {
         val board = board
-        if (!loaded || board.finished || computerTurn || promotion.isNotEmpty()) return
+        if (!loaded || finished || computerTurn || promotion.isNotEmpty()) return
         boardMotion = null
         val moves = board.legalMoves().filter { it.from == selected && it.to == square }
         if (moves.size > 1) { invalidateSearch(); promotion = moves; return }
@@ -212,7 +224,7 @@ class ChessViewModel @JvmOverloads constructor(
         }
     }
     fun suggest() {
-        if (busy != null || board.finished || computerTurn) return
+        if (busy != null || finished || computerTurn) return
         val moves = state.moves
         val settings = state.hints
         runSearch("Finding a move") { token ->

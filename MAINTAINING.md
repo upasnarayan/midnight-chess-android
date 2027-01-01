@@ -18,6 +18,29 @@ test on a physical 32-bit ARM device.
 
 ## Implementation details
 
+Chess pieces and the header knight use a bundled six-glyph monochrome font
+(`PieceArtwork.kt`), not the device's emoji font. Both sides use the same
+glyph with explicit light/dark fills and contrasting outlines.
+The same renderer covers the board, captures, moving pieces and promotion icons.
+One shared Typeface, Paint and premeasured glyph bounds are reused; drawing
+does not allocate bitmaps or run supersampling. Android's text renderer manages
+its own glyph cache. This does not establish identical performance on every device.
+The 6-glyph subset derives from Noto Sans Symbols 2 under SIL OFL 1.1 and is
+renamed Midnight Chess Symbols. `licenses/CHESS-FONT-OFL.txt` preserves the license.
+To reproduce it with FontTools, download the pinned source below and run
+`python3 scripts/subset_chess_font.py /path/to/NotoSansSymbols2-Regular.ttf`.
+Source: https://github.com/notofonts/noto-fonts/blob/main/hinted/ttf/NotoSansSymbols2/NotoSansSymbols2-Regular.ttf
+Expected SHA-256: `630846d528dbe4c4981370a4d0a9475a1fd1491a129bb411f8e157cdb5de13c6`.
+The generator verifies six-glyph coverage and rejects color-font tables.
+
+Repeated board reads reuse one replayed board and its finished-state result until
+the saved move list changes. Callers must treat that board as read-only. Move and
+undo animation preparation replays history once, and board-flip animation
+frames update drawing layers rather than recomposing the whole screen.
+Native tests exercise cache invalidation and both-ply undo positions. A warm
+software-Canvas drawing comparison is logged with native checks; it is diagnostic
+evidence, not a guarantee of physical Samsung startup or frame-time performance.
+
 - Play the computer or another person on the same device. No accounts or server.
 - Stockfish only, without an engine selector or custom weakening.
 - Default opponent: Skill Level 0, Elo limiter off, 600 ms per move. New game has

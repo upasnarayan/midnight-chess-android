@@ -2,6 +2,14 @@ Midnight Chess for Android
 Copyright (C) 2026 Midnight Chess contributors
 Distributed under GNU GPL version 3.
 
+Midnight Chess Symbols: six-glyph subset of Noto Sans Symbols 2.
+Copyright 2017 Google Inc. All Rights Reserved.
+Copyright 2018 The Noto Project Authors (github.com/googlei18n/noto-fonts).
+SIL Open Font License 1.1. See CHESS-FONT-OFL.txt.
+Source: https://github.com/notofonts/noto-fonts
+Source font SHA-256: 630846d528dbe4c4981370a4d0a9475a1fd1491a129bb411f8e157cdb5de13c6.
+Subset reproduction: scripts/subset_chess_font.py.
+
 This application uses native Kotlin/Jetpack Compose UI. It is not a WebView.
 No INTERNET permission is requested. All engine data is bundled at build time.
 
