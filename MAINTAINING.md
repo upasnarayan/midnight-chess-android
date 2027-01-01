@@ -241,7 +241,7 @@ releases do not trigger uploads. There is no production publication step.
 
 ### Publishing an internal test
 
-### PR visual approval
+### PR screenshot review
 
 App changes are proposed in a PR. **Visual release review** exercises three native
 UI tours on each of eight phone/tablet/font configurations. The PR's Checks tab
@@ -257,21 +257,22 @@ request and the **Visual review complete** status check. If another reviewer is
 available, require an approving review with stale approvals dismissed on changes.
 GitHub does not allow authors to approve their own PRs. For a sole-maintainer
 PR authored by your account, review the evidence and leave the exact comment
-`Screenshots approved: <PR-head-SHA>` instead; the evidence comment supplies that text.
-Do not require an impossible self-review in branch rules. The release guard
-accepts either an authorized approving review or that explicit approval comment,
-only for the exact tested head and after the visual run completed.
-It refuses direct pushes, missing full-matrix evidence, and stale approvals.
+`Screenshots approved: <PR-head-SHA>` instead to record your decision.
+Do not require an impossible self-review in branch rules. Review and required
+checks belong to the PR process, not the publishing workflow.
 The workflow supplies evidence; only the reviewer decides whether the screenshots look
 acceptable. A two-screen smoke run does not pass the PR's full-review check.
 
-Once an approved app PR is merged, **Release approved app version** creates a
-GitHub release only if its version tag does not already exist. That dispatches
-the exact version to Internal testing. CI-only/documentation changes do not
-create app releases, and reusing a versionName does not create another upload.
+When `app/build.gradle.kts` changes on `main`, **Release app version** creates a
+GitHub release only if its configured version tag does not already exist, then
+dispatches that exact version to Internal testing. There is no PR-association
+or screenshot-approval lookup. CI-only/documentation changes do not trigger it,
+and reusing a versionName does not create another upload.
 Increment both versionName and versionCode in an app PR intended for release.
-No separate `visual-review` environment approval is used: PR approval is the
-visual gate. An environment of that name can remain unused. Production
+For recovery, dispatch **Release app version** on `main` with an exact
+`source_commit` from main's history; first leave `dry_run` enabled. Version
+metadata and the release target come from that commit, not newer app changes.
+An unused `visual-review` environment can remain unused. Production
 publishing remains out of scope and needs its own protected approval policy.
 
 The recording harness lives outside app sources and is injected only into the

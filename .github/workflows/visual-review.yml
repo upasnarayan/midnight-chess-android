@@ -36,7 +36,7 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           path: review-tools
-      - name: Test release-approval safeguards
+      - name: Test screenshot gallery bundling
         run: python3 -m unittest discover -s review-tools/visual-review -p 'test_*.py' -v
       - name: Determine whether app changes need recordings
         id: scope

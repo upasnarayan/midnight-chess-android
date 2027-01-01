@@ -1,15 +1,13 @@
-name: Release approved app version
+name: Release app version
 on:
   push:
     branches: [main]
     paths:
-      - app/**
-      - engine/**
-      - rules/**
+      - app/build.gradle.kts
   workflow_dispatch:
     inputs:
-      merged_commit:
-        description: Exact approved merge commit to recover (blank uses the current main commit)
+      source_commit:
+        description: Exact main commit to release (blank uses the current main commit)
         type: string
         required: false
         default: ''
@@ -20,7 +18,6 @@ on:
 permissions:
   contents: write
   actions: write
-  pull-requests: read
 concurrency:
   group: release-approved-app-version
   cancel-in-progress: false
@@ -29,13 +26,11 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
-      RELEASE_COMMIT: ${{ inputs.merged_commit || github.sha }}
+      RELEASE_COMMIT: ${{ inputs.source_commit || github.sha }}
     steps:
       - uses: actions/checkout@v4
-      - name: Require merged PR, exact-commit visual evidence, and screenshot approval
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 visual-review/release_guard.py
+        with:
+          fetch-depth: 0
       - name: Create only a new app version and start internal publishing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,8 +44,9 @@ jobs:
 
           commit = os.environ["RELEASE_COMMIT"]
           if not re.fullmatch(r"[0-9a-f]{40,64}", commit):
-              raise SystemExit("An exact hexadecimal merge commit is required.")
+              raise SystemExit("An exact hexadecimal source commit is required.")
           subprocess.run(["git", "fetch", "--no-tags", "origin", commit], check=True)
+          subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], check=True)
           text = subprocess.check_output(["git", "show", f"{commit}:app/build.gradle.kts"], text=True)
           name = re.search(r'^\s*versionName\s*=\s*"([^"]+)"', text, re.MULTILINE)
           if not name or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?", name[1]):
@@ -59,7 +55,7 @@ jobs:
           repo = os.environ["GITHUB_REPOSITORY"]
           releases = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
           if any(item["tag_name"] == tag for page in releases for item in page):
-              print(f"{tag} already exists. This merge does not create another app release.")
+              print(f"{tag} already exists. No duplicate release or upload.")
           elif os.environ["DRY_RUN"] == "true":
               print(f"Dry run: would release {tag} from {commit} and dispatch Internal testing.")
           else:

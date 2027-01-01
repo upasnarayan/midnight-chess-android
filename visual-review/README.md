@@ -2,10 +2,8 @@
 
 This infrastructure is proposed for review before it becomes release policy.
 The reviewer may change the flows, assertions, sizes, screenshot checkpoints, or
-approval requirements in the infrastructure PR. The app-change PR depends on it.
-Keep app PRs up to date with their target before final review. The release guard
-rejects an untested app/build change introduced by the merge itself, even when
-the PR head had passing evidence.
+review requirements in the infrastructure PR. Keep app PRs up to date with
+their target before final review.
 
 ## What this does and does not mean
 
@@ -120,18 +118,11 @@ Infrastructure PR: agree on this contract and its evidence first.
 App PR: review that app change's screenshots and native checks next.
 If GitHub authored the PR under your own account, it will not let you approve
 your own PR. After reviewing its screenshots, use the exact `Screenshots approved: <head-SHA>`
-comment supplied with the evidence. The release guard validates that approval
-against the tested commit, its completion time, and the comment author's write
-permission. A reviewer's standard approving review is also accepted.
-If GitHub clears a workflow run's PR associations after merging, the guard
-requires the persistent GitHub Actions evidence comment on that PR to identify
-the exact successful run and tested head. Manual runs and user-written evidence
-comments cannot substitute for the workflow's comment.
-For recovery after an infrastructure fix, manually run **Release approved app
-version** on `main` with the original exact `merged_commit`, first in dry-run
-mode. The guard still requires that commit's merged PR, successful screenshot
-evidence and approval. Version metadata and the release tag target come from
-that commit, not newer app changes.
-Only after the app PR is approved and merged to `main` does a new app version
-create a GitHub release and dispatch Internal testing. Neither PR is merged
-automatically by this review workflow. CI-only changes do not publish an app.
+comment supplied with the evidence to record your review. A reviewer's standard
+approving review is also accepted. The publishing workflow does not look up
+PR associations or screenshot approvals.
+When `app/build.gradle.kts` changes on `main`, a new version tag creates a GitHub
+release and dispatches Internal testing. Existing tags prevent duplicate
+releases/uploads. Neither PR is merged automatically by this review workflow.
+CI-only changes do not publish an app. Recovery can be dispatched on `main`
+using an exact `source_commit` from main's history, with dry-run enabled first.
