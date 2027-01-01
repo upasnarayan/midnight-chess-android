@@ -352,8 +352,11 @@ workflow does not copy or bypass those environment secrets.
 Dispatch on `main` with the release tag (for example `v1.0.0`, version code 18).
 Keep **dry_run** enabled first. It validates a temporary Play edit and deletes it
 without committing. **draft** is the default release status; with dry_run off it
-creates a production draft without submitting it for review or starting a public
-rollout. Finish the listing, app-content forms, countries and review requirements
+creates a production draft without requesting a public rollout. The commit omits
+the optional `changesNotSentForReview` parameter because Google rejects it for
+apps whose changes are sent for review automatically. Google may automatically
+send eligible changes for review; this workflow does not request review deferral.
+Finish the listing, app-content forms, countries and review requirements
 in Play Console. Choosing **completed** with dry_run off explicitly requests
 production rollout/review, subject to Google approval, managed publishing and
 account eligibility. It refuses to overwrite another draft or active rollout
