@@ -462,17 +462,41 @@ change its version, submit to Google Play, or approve the video.
 
 For a new feature, update the native scenario and recorder stage list, then
 update the reviewed editing recipe and its checksum pin. Do not silently
-substitute an unverified downloaded renderer. For a small reshoot, the isolated
-capture branch remains available:
+substitute an unverified downloaded renderer.
+
+#### Targeted native reshoots
+
+For a small reshoot, use **Actions → Capture native showcase clips → Run
+workflow** on `main`. This separate manual workflow preserves the existing
+**Capture Play Store screenshots** workflow; it replaces the targeted workflow
+previously available only on `media/native-showcase`:
 
 ```sh
-gh workflow run store-assets.yml --repo upasnarayan/midnight-chess-android --ref media/native-showcase -f source_ref=v1.0.0 -f stages=10-themes
+gh workflow run capture-native-showcase.yml --repo upasnarayan/midnight-chess-android --ref main -f source_ref=v1.0.0 -f stages=10-themes
 ```
 
-That branch produces native clips only; the full `Regenerate showcase` workflow
-is the repeatable capture-and-edit path. It is manual, not triggered by app
-commits. Preserve real gameplay and label separate seeded demonstration
-positions honestly; do not replace footage with fabricated UI screenshots.
+Workflow source: [capture-native-showcase.yml](.github/workflows/capture-native-showcase.yml).
+`source_ref` must be a published, non-draft versioned app release whose resolved
+commit belongs to main's history, just like the full regeneration path. The
+released app is checked out by that exact commit and the current merged
+capture-only harness is injected into its test sources; no app runtime is changed.
+
+`stages` accepts unique comma-separated IDs from `STAGES` in
+[capture_showcase.py](visual-review/capture_showcase.py), with no spaces; unknown
+or duplicate IDs fail the recorder. Omit it or leave it empty to capture all
+milestones. The `native-showcase-clips` artifact contains raw native MP4s,
+unaltered PNGs (including settings/theme detail screens), per-stage timing/click
+JSON, recorder/test logs, and a timing manifest under `showcase-evidence/`.
+Artifacts expire after 30 days; download needed evidence before then. On failure,
+inspect the retained logs and partial evidence rather than treating them as a
+complete capture.
+
+This read-only workflow does not render or upload release assets. The full
+`Regenerate showcase` workflow remains the repeatable capture-and-edit path.
+Neither path runs on app commits, changes versions/signing, submits to Google
+Play, or approves a video. Preserve real gameplay and label separate seeded
+demonstration positions honestly; do not replace footage with fabricated UI
+screenshots.
 
 The Android privacy policy is bundled for offline reading under **About →
 Privacy policy** and published at
