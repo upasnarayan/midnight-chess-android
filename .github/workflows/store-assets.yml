@@ -44,7 +44,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Inject isolated showcase harness
-        run: cp capture-tools/visual-review/ShowcaseCaptureTest.kt app-source/app/src/androidTest/java/io/github/upasnarayan/midnightchess/
+        run: |
+          cp capture-tools/visual-review/ShowcaseCaptureTest.kt capture-tools/visual-review/ShowcaseKeyboard.kt app-source/app/src/androidTest/java/io/github/upasnarayan/midnightchess/
+          cp capture-tools/visual-review/showcase-test-manifest.xml app-source/app/src/androidTest/AndroidManifest.xml
+          mkdir -p app-source/app/src/androidTest/res/xml
+          cp capture-tools/visual-review/showcase_keyboard.xml app-source/app/src/androidTest/res/xml/
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           SHOWCASE_STAGES: ${{ inputs.stages }}

@@ -3,7 +3,11 @@ package io.github.upasnarayan.midnightchess
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.inputmethod.InputMethodManager
+import android.view.WindowInsets
+import android.view.inspector.WindowInspector
 import androidx.activity.compose.setContent
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -22,6 +26,11 @@ class ShowcaseCaptureTest {
     private val clicks = JSONArray()
 
     private fun hold(seconds: Double) {
+        instrumentation.runOnMainSync {
+            WindowInspector.getGlobalWindowViews().forEach { view ->
+                view.windowInsetsController?.hide(WindowInsets.Type.systemBars())
+            }
+        }
         repeat((seconds * 60).toInt()) {
             SystemClock.sleep(16)
             compose.mainClock.advanceTimeByFrame()
@@ -39,14 +48,14 @@ class ShowcaseCaptureTest {
         clicks.put(JSONObject().put("timeMs", SystemClock.elapsedRealtime())
             .put("x", center.x).put("y", center.y).put("label", label))
         node.performTouchInput { click() }
-        hold(.35)
+        hold(.65)
     }
 
     private fun edit(label: String, value: String) {
         val node = field(label).performScrollTo()
         click(node, label)
         node.performTextReplacement(value)
-        hold(1.0)
+        hold(1.5)
     }
     private fun dialog(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
     private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))
@@ -71,7 +80,7 @@ class ShowcaseCaptureTest {
     }
     private fun move(from: String, to: String) {
         click(compose.onNode(hasContentDescription("$from,", substring = true)), from)
-        hold(.5)
+        hold(.9)
         click(compose.onNode(hasContentDescription("$to,", substring = true)), to)
         hold(.5)
     }
@@ -80,50 +89,63 @@ class ShowcaseCaptureTest {
         val stage = checkNotNull(InstrumentationRegistry.getArguments().getString("showcaseStage"))
         val opening = listOf("e2e4", "e7e5", "g1f3", "b8c6")
         val moves = when (stage) {
-            "01-computer", "02-move", "08-new-settings" -> emptyList()
+            "01-computer", "02-move", "08-new-settings", "05b-local" -> emptyList()
             "06-checkmate" -> listOf("e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6")
             "07-reset" -> listOf("f2f3", "e7e5", "g2g4", "d8h4")
-            "05-flip" -> opening.dropLast(1)
+            "05-flip" -> opening.take(2)
             else -> opening
         }
         compose.activityRule.scenario.onActivity { activity ->
             vm = ChessViewModel(activity.application) {
-                SavedState(computer = stage == "06-checkmate", humanWhite = true, moves = moves,
+                SavedState(computer = stage != "06-checkmate", humanWhite = true, moves = moves,
                     engine = EngineSettings(skill = 7, time = 600), hints = HintSettings(300, 8))
             }
+            WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                .hide(WindowInsetsCompat.Type.systemBars())
             activity.setContent { MidnightApp(vm) }
         }
         compose.waitUntil(20000) { vm.loaded }
+        compose.onNodeWithText("Theme").assertIsDisplayed()
+        compose.onNodeWithText("About").assertIsDisplayed()
         hold(1.0)
         val start = SystemClock.elapsedRealtime()
         hold(1.0)
         when (stage) {
             "01-computer" -> {
                 action("New")
-                hold(.5)
-                click(dialog("Computer"), "Computer")
-                hold(.7)
+                hold(1.5)
+                dialog("Computer").assertIsDisplayed()
                 click(dialog("Start game").performScrollTo(), "Start game")
                 assertTrue(vm.state.computer)
             }
             "02-move" -> {
                 move("e2", "e4")
-                assertEquals(listOf("e2e4"), vm.state.moves)
+                compose.waitUntil(20000) { vm.state.moves.size == 2 && vm.busy == null }
+                assertEquals("e2e4", vm.state.moves.first())
             }
             "03-suggest" -> {
                 action("Suggest")
                 compose.waitUntil(20000) { vm.hint != null && vm.busy == null }
                 assertEquals(opening, vm.state.moves)
+                hold(.8)
             }
             "04-undo" -> {
                 action("Undo")
                 hold(.7)
-                assertEquals(opening.dropLast(1), vm.state.moves)
+                assertEquals(opening.take(2), vm.state.moves)
             }
             "05-flip" -> {
                 action("Flip")
                 hold(.7)
                 assertTrue(vm.state.flipped)
+            }
+            "05b-local" -> {
+                action("New")
+                hold(1.2)
+                click(dialog("Local"), "Local")
+                hold(1.2)
+                click(dialog("Start game").performScrollTo(), "Start game")
+                assertFalse(vm.state.computer)
             }
             "06-checkmate" -> {
                 move("h5", "f7")
@@ -131,19 +153,21 @@ class ShowcaseCaptureTest {
             }
             "07-reset" -> {
                 action("Training")
+                hold(1.4)
                 click(dialog("Reset to last good move").performScrollTo(), "Reset to last good move")
                 compose.waitUntil(30000) { vm.busy == null && vm.mistake != null }
-                hold(.8)
+                hold(1.3)
                 click(dialog("Reset position").performScrollTo(), "Reset position")
                 assertEquals(listOf("f2f3", "e7e5"), vm.state.moves)
             }
             "08-new-settings" -> {
                 action("New")
-                click(dialog("Computer"), "Computer")
+                hold(1.5)
                 compose.onNodeWithContentDescription("Computer skill level").performScrollTo()
                     .performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
-                hold(.7)
+                hold(1.4)
                 click(dialog("Advanced").performScrollTo(), "Advanced")
+                hold(1.4)
                 edit("Search time (100 to 5000 ms)", "800")
                 dismissKeyboard()
                 captureScreenshot("$stage-settings")
@@ -152,9 +176,11 @@ class ShowcaseCaptureTest {
             }
             "09-suggestion-settings" -> {
                 action("Training")
+                hold(1.3)
                 click(dialog("Suggestion settings").performScrollTo(), "Suggestion settings")
-                hold(.6)
+                hold(1.5)
                 click(dialog("Advanced").performScrollTo(), "Advanced")
+                hold(1.4)
                 edit("Search time (100 to 5000 ms)", "600")
                 edit("Depth limit (1 to 64 plies)", "12")
                 dismissKeyboard()

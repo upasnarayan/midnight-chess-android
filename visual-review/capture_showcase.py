@@ -7,7 +7,7 @@ import time
 
 PACKAGE = "io.github.upasnarayan.midnightchess"
 OUT = Path("showcase-evidence")
-STAGES = ["01-computer", "02-move", "03-suggest", "04-undo", "05-flip",
+STAGES = ["01-computer", "02-move", "03-suggest", "04-undo", "05-flip", "05b-local",
           "06-checkmate", "07-reset", "08-new-settings", "09-suggestion-settings", "10-themes"]
 requested = os.environ.get("SHOWCASE_STAGES", "")
 if requested:
@@ -22,12 +22,15 @@ def adb(*args):
 
 
 OUT.mkdir(exist_ok=True)
-adb("shell", "wm", "size", "1080x1920")
+adb("shell", "wm", "size", "1080x2400")
 adb("shell", "wm", "density", "420")
 adb("shell", "settings", "put", "system", "font_scale", "1.0")
 adb("shell", "settings", "put", "global", "animator_duration_scale", "1.0")
 adb("shell", "settings", "put", "global", "window_animation_scale", "1.0")
 adb("shell", "settings", "put", "global", "transition_animation_scale", "1.0")
+ime = f"{PACKAGE}.test/{PACKAGE}.ShowcaseKeyboard"
+adb("shell", "ime", "enable", ime)
+adb("shell", "ime", "set", ime)
 manifest = []
 for stage in STAGES:
     remote = f"/sdcard/Download/{stage}-screen.mp4"
