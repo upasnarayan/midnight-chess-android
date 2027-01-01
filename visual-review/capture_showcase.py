@@ -66,11 +66,9 @@ for stage in STAGES:
         adb("pull", f"/sdcard/Download/midnight-showcase/{stage}-settings.png",
             str(OUT / f"{stage}-settings.png"))
     if stage == "10-themes":
-        for name in ("green", "blue", "purple", "rose", "amber", "teal"):
-            adb("pull", f"/sdcard/Download/midnight-showcase/{stage}-{name}-board.png",
-                str(OUT / f"{stage}-{name}-board.png"))
-        adb("pull", f"/sdcard/Download/midnight-showcase/{stage}-custom-rgb.png",
-            str(OUT / f"{stage}-custom-rgb.png"))
+        for name in ("custom-rgb", "custom-board"):
+            adb("pull", f"/sdcard/Download/midnight-showcase/{stage}-{name}.png",
+                str(OUT / f"{stage}-{name}.png"))
     report = json.loads((OUT / f"{stage}.json").read_text())
     report["recordingStartedMs"] = started
     manifest.append(report)

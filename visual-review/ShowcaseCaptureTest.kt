@@ -217,17 +217,17 @@ class ShowcaseCaptureTest {
                 action("Theme")
                 for (preset in listOf("Green", "Blue", "Purple", "Rose", "Amber", "Teal")) {
                     click(dialog(preset), preset)
-                    hold(.3)
-                    click(compose.onNodeWithContentDescription("Close Color theme"), "Close Color theme")
-                    hold(1.0)
-                    captureScreenshot("$stage-${preset.lowercase()}-board")
-                    action("Theme")
+                    hold(.4)
                 }
                 click(dialog("Custom RGB"), "Custom RGB")
-                compose.onNodeWithContentDescription("Red color").performScrollTo()
-                    .performSemanticsAction(SemanticsActions.SetProgress) { it(64f) }
-                hold(.7)
+                for ((channel, value) in listOf("Red color" to 80f, "Green color" to 110f, "Blue color" to 220f))
+                    compose.onNodeWithContentDescription(channel).performScrollTo()
+                        .performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+                hold(1.2)
                 captureScreenshot("$stage-custom-rgb")
+                click(compose.onNodeWithContentDescription("Close Color theme"), "Close Color theme")
+                hold(.7)
+                captureScreenshot("$stage-custom-board")
             }
             else -> error("Unknown showcase stage: $stage")
         }
