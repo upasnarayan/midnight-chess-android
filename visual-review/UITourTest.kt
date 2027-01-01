@@ -288,14 +288,22 @@ class UITourTest {
     private fun menus() {
         val moves = listOf("e2e4", "d7d5", "e4d5", "d8d5")
         seed(moves)
-        stage("expanded-menu", "Open the complete action expansion; dismiss by choosing History") {
+        stage("expanded-menu", "Open overflow with only hidden actions; inspect History") {
             if (compose.onAllNodesWithContentDescription("More options").fetchSemanticsNodes().isNotEmpty()) {
+                val secondaryVisible = compose.onAllNodesWithText("Flip").fetchSemanticsNodes().isNotEmpty()
                 openMenu()
                 hold()
-                for (text in listOf("Undo", "Suggest", "New", "Flip", "History", "Training"))
+                for (text in listOf("Undo", "Suggest", "New") +
+                    if (secondaryVisible) listOf("Flip", "History", "Training") else emptyList())
+                    compose.onAllNodes(hasText(text) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+                for (text in if (secondaryVisible) listOf("Theme", "About") else listOf("Flip", "History", "Training"))
                     compose.onNode(hasText(text) and hasAnyAncestor(isPopup())).performScrollTo().assertIsDisplayed()
-                checkpoint("menu-open", "Complete six-action expansion open")
-                compose.onNode(hasText("History") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
+                checkpoint("menu-open", "Overflow shows only actions not already visible")
+                if (secondaryVisible) {
+                    compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
+                    close("Color theme")
+                    action("History")
+                } else compose.onNode(hasText("History") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
             } else {
                 checkpoint("all-actions", "All six actions visible directly without opening a menu")
                 action("History")

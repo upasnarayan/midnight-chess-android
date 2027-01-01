@@ -56,7 +56,7 @@ Four parallel jobs complete the full matrix in two batches, excluding queue time
 | Screenshot chapter | Flows and assertions |
 |---|---|
 | `01-play` | Real startup with and without system animations; restored board; local setup; legal-destination selection; e4 and Undo; castling; en passant; cancel promotion and choose each piece from the 2x2 icon grid; real Stockfish reply; computer-game two-ply Undo |
-| `02-menus-settings` | All six actions on roomy layouts or the full expansion on constrained ones; Flip; History; intercept PGN sharing without sending; default/Advanced difficulty; validation; saved Skill/Elo; six theme presets and custom RGB; offline policy/licenses; saved-game restore |
+| `02-menus-settings` | All six actions on roomy layouts; overflow contains only hidden actions, never duplicates; Flip; History; intercept PGN sharing without sending; default/Advanced difficulty; validation; saved Skill/Elo; six theme presets and custom RGB; offline policy/licenses; saved-game restore |
 | `03-training-endings` | Training and suggestion dialogs; invalid depth; real forced-move suggestion; reset help; legal hints off/on; cancel/confirm a rewind; human win, computer-delivered human loss and local checkmate; new-game dialog over a finished board; final capture and draw with 15 captured pieces per side |
 
 Seeds set only the initial chess position and settings. Moves, dialogs, menu
