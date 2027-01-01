@@ -116,13 +116,23 @@ class ShowcaseCaptureTest {
         hold(.5)
     }
 
+    private fun completedHistoryGame() = listOf(
+        "g1f3", "g8f6", "f3h4", "f6g8", "h4f5", "g8f6", "f5h6", "f6g8",
+        "h6g4", "g8f6", "g4e5", "f6g8", "e5d3", "g8f6", "d3f4", "f6g8",
+        "f4h3", "g8f6", "h3g1", "f6g8", "e2e4", "e7e5", "g1f3", "d7d6",
+        "d2d4", "c8g4", "d4e5", "g4f3", "d1f3", "d6e5", "f1c4", "g8f6",
+        "f3b3", "d8e7", "b1c3", "c7c6", "c1g5", "b7b5", "c3b5", "c6b5",
+        "c4b5", "b8d7", "e1c1", "a8d8", "d1d7", "d8d7", "h1d1", "e7e6",
+        "b5d7", "f6d7", "b3b8", "d7b8", "d1d8"
+    )
+
     @Test fun captureMilestone() {
         val stage = checkNotNull(InstrumentationRegistry.getArguments().getString("showcaseStage"))
         val opening = listOf("e2e4", "e7e5", "g1f3", "b8c6")
         val moves = when (stage) {
             "01-computer", "02-move", "08-new-settings", "05b-local" -> emptyList()
             "06-checkmate" -> listOf("e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6")
-            "06b-history" -> listOf("e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7")
+            "06b-history" -> completedHistoryGame()
             "07-reset" -> listOf("f2f3", "e7e5", "g2g4", "d8h4")
             "05-flip" -> opening.take(2)
             else -> opening
@@ -185,9 +195,16 @@ class ShowcaseCaptureTest {
                 assertTrue(vm.board.isMated)
             }
             "06b-history" -> {
+                assertTrue(vm.board.isMated)
                 action("History")
                 compose.onNodeWithText("Move history").assertIsDisplayed()
+                compose.onNodeWithText("Rd8#").performScrollTo().assertIsDisplayed()
                 hold(1.0)
+                compose.onNodeWithTag("dialog-body-Move history").performTouchInput {
+                    swipeDown(durationMillis = 900)
+                }
+                hold(.8)
+                compose.onNodeWithText("1.").assertIsDisplayed()
                 assertEquals(moves, vm.state.moves)
             }
             "07-reset" -> {
