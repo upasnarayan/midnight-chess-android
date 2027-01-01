@@ -34,7 +34,9 @@ internal class PieceArtwork(typeface: Typeface) {
         val glyph = checkNotNull(glyphs[piece.pieceType])
         val box = checkNotNull(bounds[piece.pieceType])
         val side = minOf(width, height)
-        val scale = minOf(side * .76f / maximumWidth, side * .78f / maximumHeight)
+        // Leave a pixel margin for small-size font hinting and antialiased outlines.
+        val margin = minOf(2f, side * .12f)
+        val scale = minOf((side * .76f - margin) / maximumWidth, (side * .78f - margin) / maximumHeight)
         paint.textSize = 64f * scale
         paint.strokeWidth = side * .035f
         val x = width / 2 - (box.left + box.right) * scale / 2
