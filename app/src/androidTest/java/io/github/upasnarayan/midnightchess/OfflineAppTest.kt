@@ -410,7 +410,9 @@ class OfflineAppTest {
             }
             compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
             compose.onNodeWithContentDescription("More options").performClick()
-            for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training", "Theme", "About")) {
+            for (label in listOf("Undo", "Suggest", "New"))
+                compose.onAllNodes(hasText(label) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+            for (label in listOf("Flip", "History", "Training", "Theme", "About")) {
                 compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).performScrollTo().assertIsDisplayed()
             }
             compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
@@ -480,8 +482,11 @@ class OfflineAppTest {
         fun capturePlayerRows(filename: String, menu: Boolean = false) {
             saveFrame(filename)
             if (menu) {
+                val secondaryVisible = compose.onAllNodesWithText("Flip").fetchSemanticsNodes().isNotEmpty()
                 compose.onNodeWithContentDescription("More options").performClick()
-                for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training"))
+                for (label in listOf("Undo", "Suggest", "New"))
+                    compose.onAllNodes(hasText(label) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+                for (label in if (secondaryVisible) listOf("Theme", "About") else listOf("Flip", "History", "Training"))
                     compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).assertIsDisplayed()
                 saveFrame(filename.removeSuffix(".png") + "-menu.png")
                 compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()

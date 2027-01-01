@@ -77,8 +77,9 @@ This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
   Only genuinely constrained layouts reduce to
   **Undo | Suggest | New | ⋮**, with 48dp touch regions and slimmer visual
   buttons. Tapping **More options** opens an anchored,
-  scrollable expansion of all six actions: Undo/Suggest/New, then
-  Flip/History/Training, with Theme and About beneath. Move history contains
+  overflow containing only hidden actions: Flip/History/Training,
+  with Theme and About beneath. When all six game actions are visible,
+  overflow contains only Theme and About. Move history contains
   the move list and PGN export, not the board legend. When measured labels cannot fit on one line, the bar
   wraps into Undo/Suggest above New/⋮ instead of shrinking the board or text.
   The mode depends on window dimensions and font scale, not current captures.

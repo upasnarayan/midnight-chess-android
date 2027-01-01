@@ -684,11 +684,13 @@ private fun CompactActions(vm: ChessViewModel, showDialog: (String) -> Unit, sho
                 }
                 DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                     Column(Modifier.width(288.dp).padding(horizontal = 8.dp)) {
-                        MainActions(vm, {
-                            expanded = false
-                            showDialog(it)
-                        }, spacious = false, onAction = { expanded = false })
-                        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                        if (!showSecondary) {
+                            SecondaryActions(vm, {
+                                expanded = false
+                                showDialog(it)
+                            }, onAction = { expanded = false })
+                            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                        }
                         Row(Modifier.fillMaxWidth()) {
                             TextButton({ expanded = false; showDialog("theme") }, Modifier.weight(1f)) { Text("Theme") }
                             TextButton({ expanded = false; showDialog("about") }, Modifier.weight(1f)) { Text("About") }
