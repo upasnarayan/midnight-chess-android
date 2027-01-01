@@ -420,6 +420,60 @@ exercise the responsive layouts; these are emulator configurations, not physical
 hardware certifications. The artifact includes dimensions and board bounds.
 Its screenshot test is skipped unless explicitly enabled by that workflow.
 
+Reusable listing PNGs are archived in `store-listing-assets/`, grouped into
+phone, 7-inch-class tablet, 10-inch-class tablet, milestone phone screenshots,
+and branding. `manifest.json` records dimensions, file sizes, SHA-256 checksums,
+source versions and capture runs. Native screenshots are kept unedited.
+The launcher icon is 512x512 and the feature graphic is 1024x500. These images
+can be downloaded from the repository without depending on expiring Actions
+artifacts. The alpha16 game screenshots also represent alpha17, whose only
+visual change is the separately archived launcher icon.
+MP4s, raw clips and music are not duplicated in Git history. Review-download
+links and checksums live in `store-listing-assets/video-links.json`; the files
+are hosted as permanent GitHub release assets. The owner decides when a cut is
+approved and when this asset PR is merged.
+
+#### Agent workflow: regenerate the showcase
+
+After this workflow is merged, use **Actions → Regenerate showcase → Run
+workflow**, select `main`, and supply a published release tag. The CLI equivalent:
+
+```sh
+gh workflow run regenerate-showcase.yml --repo upasnarayan/midnight-chess-android --ref main -f release_tag=v1.0.0
+```
+
+Workflow source: [regenerate-showcase.yml](.github/workflows/regenerate-showcase.yml).
+Capture scenarios: [ShowcaseCaptureTest.kt](visual-review/ShowcaseCaptureTest.kt).
+Recorder: [capture_showcase.py](visual-review/capture_showcase.py).
+Editing setup and pinned recipes: [prepare_showcase_render.py](visual-review/prepare_showcase_render.py).
+
+The manual workflow resolves a published main-history app commit, builds that
+exact app, injects the capture-only test harness, records real native motion,
+normalizes variable-frame-rate recordings without changing speed, and renders
+the captioned portrait video. Screen coordinates include dialog-window origins.
+Every dissolve is confined to added still handles: the live action is preserved,
+with a one-second outgoing still hold before the transition.
+
+Generated review videos are attached to the selected existing release with
+unique run/attempt names; links appear in the run summary. They do not expire
+like Actions artifacts, provided the release/assets remain available. Raw
+capture evidence is retained for 14 days. This does not create an app release,
+change its version, submit to Google Play, or approve the video.
+
+For a new feature, update the native scenario and recorder stage list, then
+update the reviewed editing recipe and its checksum pin. Do not silently
+substitute an unverified downloaded renderer. For a small reshoot, the isolated
+capture branch remains available:
+
+```sh
+gh workflow run store-assets.yml --repo upasnarayan/midnight-chess-android --ref media/native-showcase -f source_ref=v1.0.0 -f stages=10-themes
+```
+
+That branch produces native clips only; the full `Regenerate showcase` workflow
+is the repeatable capture-and-edit path. It is manual, not triggered by app
+commits. Preserve real gameplay and label separate seeded demonstration
+positions honestly; do not replace footage with fabricated UI screenshots.
+
 The Android privacy policy is bundled for offline reading under **About →
 Privacy policy** and published at
 https://upasnarayan.github.io/midnight-chess/android-privacy.html for Play Console.

@@ -1,0 +1,33 @@
+{
+  "version": "v7",
+  "width": 1080,
+  "height": 1920,
+  "framesPerSecond": 30,
+  "durationSeconds": 135.57,
+  "recordedAppVersion": "0.1.0-alpha.17",
+  "music": {
+    "url": "https://github.com/upasnarayan/midnight-chess-android/releases/download/v0.1.0-alpha.17/midnight-chess-portrait-v7.mp4",
+    "bytes": 8617001,
+    "sha256": "001b1e00811ec1cf0d8391914511d25d500756e8d4a4d24cc20ff02e187c5b1e"
+  },
+  "noMusic": {
+    "url": "https://github.com/upasnarayan/midnight-chess-android/releases/download/v0.1.0-alpha.17/midnight-chess-portrait-v7-no-music.mp4",
+    "bytes": 6233554,
+    "sha256": "e0661d18522b44026cc746deadfacb9b822149638d744cf2e9bd6e2a760a2318"
+  },
+  "changesFromV6": [
+    "History follows Checkmate, showing a completed 27-turn game and a real scroll back to move one.",
+    "The checkmate cursor eases into its destination and settles before the click cue.",
+    "All other recorded scenes are reused unchanged; the accepted original piano/pad music is preserved."
+  ],
+  "historyCaption": {
+    "main": "Review your game",
+    "side": "Move history"
+  },
+  "historyCapture": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53193464092",
+  "notes": [
+    "Separate seeded demonstration positions are used, except continuous Undo/Flip.",
+    "Video and audio binaries are hosted on GitHub releases, not committed to this repository.",
+    "The regeneration workflow becomes available on main after the asset PR is merged."
+  ]
+}

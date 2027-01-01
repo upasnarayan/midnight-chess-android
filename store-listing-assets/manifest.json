@@ -1,0 +1,300 @@
+{
+  "assetSet": "Midnight Chess Google Play listing assets",
+  "videoIncluded": false,
+  "notes": [
+    "Screenshots are unedited native captures.",
+    "Alpha17 changes only the launcher icon and version metadata; these alpha16 game screens remain representative.",
+    "Milestones use separate demonstration positions, except Undo/Flip which share the same post-Undo position.",
+    "Video and audio binaries are hosted on releases; latest downloads and checksums are recorded in video-links.json."
+  ],
+  "assets": [
+    {
+      "file": "phone/01-play.png",
+      "kind": "native-store-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 145434,
+      "sha256": "383bcd37eddf7a55dc05c20a0d817d98e0b644aab25bacf7c3a747a124761d05",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "phone/02-move-suggestion.png",
+      "kind": "native-store-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 150459,
+      "sha256": "2bb5e2e06722b768a4f83a40a99b96ce5826a513fdd9d45ff2714863e9776bb1",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "phone/03-difficulty.png",
+      "kind": "native-store-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 121626,
+      "sha256": "83af34417d4b49aee65100769c3b06c1deab361bee491ef248f3848601868dd7",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "phone/04-themes.png",
+      "kind": "native-store-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 140629,
+      "sha256": "0576d19af9f9e07e23b253544e1dc82dd56460a19a6e9bb6fd9947a19cd29177",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "tablet-7-inch-class/01-play.png",
+      "kind": "native-store-screenshot",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 136644,
+      "sha256": "4ff05ed3d33d40ea76c81bf2f02b5fc408583b3a762967909332f737034f81d0",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "tablet-7-inch-class/02-move-suggestion.png",
+      "kind": "native-store-screenshot",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 139816,
+      "sha256": "f3fe6efbe6bae0f23d4880e76cb16da3fd5ced2755d509da06114d063d9167f8",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "tablet-7-inch-class/03-difficulty.png",
+      "kind": "native-store-screenshot",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 122478,
+      "sha256": "4b7f8875881987242defb6ec8d21a9a6f03878d1ebbb036949877a83cabc229a",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "tablet-7-inch-class/04-themes.png",
+      "kind": "native-store-screenshot",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 141648,
+      "sha256": "68e849de90d7930f73126f1055954e8c454a1e3192ea5b89af3d36854d828e48",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "tablet-10-inch-class/01-play.png",
+      "kind": "native-store-screenshot",
+      "width": 2560,
+      "height": 1440,
+      "bytes": 179294,
+      "sha256": "54d634a20563bc15239e70701c294632f45cb0d2e88dc748704ad123c37f86a9",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "tablet-10-inch-class/02-move-suggestion.png",
+      "kind": "native-store-screenshot",
+      "width": 2560,
+      "height": 1440,
+      "bytes": 182462,
+      "sha256": "7c41b62e4c5eeb6c625aa87b95973d7a863a397c3360f30b9b962bd3cae995fb",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "tablet-10-inch-class/03-difficulty.png",
+      "kind": "native-store-screenshot",
+      "width": 2560,
+      "height": 1440,
+      "bytes": 190324,
+      "sha256": "74db80d911a6c8ba3cbea6b14e49dd28ff4b62acbbe835cb8efbb7bfb1c68e67",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "tablet-10-inch-class/04-themes.png",
+      "kind": "native-store-screenshot",
+      "width": 2560,
+      "height": 1440,
+      "bytes": 186428,
+      "sha256": "0f3465676763c7cbd5cd0f3c89dd2c7800376a4568624d3c7432c53107ee50de",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53168030704"
+    },
+    {
+      "file": "milestones/phone/01-computer.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 131449,
+      "sha256": "899868ce7bff45708101d00a1954fe6a39c0f5ce9f348d02c18aeb9fd136ccd6",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53171553791"
+    },
+    {
+      "file": "milestones/phone/02-move.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 133981,
+      "sha256": "45b4b9907285521da8f2eca9035e037fafb6b627f51c5aa50e19c635eac10243",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53171553791"
+    },
+    {
+      "file": "milestones/phone/03-suggest.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 146121,
+      "sha256": "8dafb946bdc573324cd66800fa06034673296ba41f3a7c2ab4655935e01e8203",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53171553791"
+    },
+    {
+      "file": "milestones/phone/04-undo.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 139855,
+      "sha256": "a30992fff27a904bc97ccbbdbe0f3b8c168ae1a276f5e4ccf3bd6834212b0cce",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53171553791"
+    },
+    {
+      "file": "milestones/phone/05-flip.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 140070,
+      "sha256": "94921832153e664fa6e3928ded005ff847f70a24031643bfbfa5d474b69e6550",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53173359958"
+    },
+    {
+      "file": "milestones/phone/06-checkmate.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 146660,
+      "sha256": "77c3d036210fdc36f63858ad69ec302a934833f95a52657eb26d194408986661",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53171553791"
+    },
+    {
+      "file": "milestones/phone/07-reset.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 141308,
+      "sha256": "ee96ac9838f56a3a2e431974375205a880e18079e95321aaec1ed220d0994c17",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53171553791"
+    },
+    {
+      "file": "milestones/phone/08-new-settings-settings.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 122010,
+      "sha256": "0fba76c86bc732d9662495dc9e9a1632b3e18ba78481a31a8f4c2862e0e4020a",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53173359958"
+    },
+    {
+      "file": "milestones/phone/08-new-settings.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 131253,
+      "sha256": "21f2ef2ab077ce3be55efe5378eebb22b25fc039b75d72b184a5dd44fddbab3b",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53173359958"
+    },
+    {
+      "file": "milestones/phone/09-suggestion-settings-settings.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 119133,
+      "sha256": "067ba94a28bb2c3a6bf70d1c05f4da519b986918c6db8f20a0505ade5c6ca3f6",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53173359958"
+    },
+    {
+      "file": "milestones/phone/09-suggestion-settings.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 141697,
+      "sha256": "923135bb343265a3472c3f061424b509573f812d0a6e07098e929dbf62665b88",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53173359958"
+    },
+    {
+      "file": "milestones/phone/10-themes.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 113247,
+      "sha256": "cb4703738b35d6da9132d8e792f35bcca7848c25b32b0c47f6952975159ab24a",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53171553791"
+    },
+    {
+      "file": "branding/launcher-icon-512x512.png",
+      "kind": "launcher-icon",
+      "width": 512,
+      "height": 512,
+      "bytes": 22666,
+      "sha256": "1d1e06bfc9d1b8e717f621bdc7dac8ba7a0bd85fcc1d8051472308839cb713d0",
+      "appVersion": "0.1.0-alpha.17",
+      "source": "Derived from the bundled Midnight Chess Symbols knight; matches alpha17 launcher artwork."
+    },
+    {
+      "file": "branding/feature-graphic-1024x500.png",
+      "kind": "feature-graphic",
+      "width": 1024,
+      "height": 500,
+      "bytes": 109135,
+      "sha256": "8a867c7cee214522ae696a3a970d92887782b64956d003a0b6f0af68858c6f0b",
+      "appVersion": "0.1.0-alpha.16",
+      "source": "Original feature graphic with Roboto wordmark and native alpha16 board capture; 4x antialiased export."
+    },
+    {
+      "file": "branding/youtube-thumbnail-1920x1080.png",
+      "kind": "video-branding",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 71931,
+      "sha256": "b61c12d2f0060dcb44e443121ae9c31e2c571f8f5ab06dc9bfacd8e8c4b79ec3",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/releases/download/v0.1.0-alpha.17/midnight-chess-youtube-thumbnail.png"
+    },
+    {
+      "file": "branding/portrait-endcard-1080x1920.png",
+      "kind": "video-branding",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 70887,
+      "sha256": "dbcf4b209c67ba276c88d595a030df77ca9e07a3d0646559b2a29b74e7098f1b",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/releases/download/v0.1.0-alpha.17/midnight-chess-logo-portrait-centered.png"
+    },
+    {
+      "file": "milestones/13-history.png",
+      "kind": "native-milestone-screenshot",
+      "width": 1080,
+      "height": 2400,
+      "bytes": 156501,
+      "sha256": "7e87223f96477a5e78c919fe0578fb4958271679285cf983409284fb82113fde",
+      "source": "https://github.com/upasnarayan/midnight-chess-android/actions/runs/53193464092",
+      "appVersion": "0.1.0-alpha.17"
+    }
+  ]
+}
