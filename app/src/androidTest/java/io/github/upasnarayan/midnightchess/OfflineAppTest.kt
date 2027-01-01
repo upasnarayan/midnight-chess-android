@@ -595,6 +595,8 @@ class OfflineAppTest {
             compose.onNodeWithContentDescription("Close Training tools").performClick()
             mainNode("History").performClick()
             compose.onNodeWithText("Move history").assertIsDisplayed()
+            compose.onAllNodes(hasTestTag("board-legend") and hasAnyAncestor(isDialog())).assertCountEquals(0)
+            compose.onNodeWithText("Share PGN").assertIsDisplayed()
             compose.onNodeWithContentDescription("Close Move history").performClick()
             assertMainControlsFit()
             shell("settings put system font_scale 1.3")

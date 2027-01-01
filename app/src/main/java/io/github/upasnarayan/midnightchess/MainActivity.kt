@@ -396,7 +396,6 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                         onReset = { vm.findMistake(); dialog = null }, onSettings = { dialog = "hints" })
                 }
                 "history" -> AppDialog("Move history", { dialog = null }) {
-                    BoardLegend(palette)
                     MoveHistory(vm) {
                         val pgn = vm.pgn()
                         scope.launch {
