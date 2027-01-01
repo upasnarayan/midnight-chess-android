@@ -1,0 +1,63 @@
+name: Release approved app version
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/**
+      - engine/**
+      - rules/**
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check version metadata only; do not create a release or publish to Play
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  actions: write
+  pull-requests: read
+concurrency:
+  group: release-approved-app-version
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require merged PR, exact-commit visual evidence, and GIF approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 visual-review/release_guard.py
+      - name: Create only a new app version and start internal publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re, subprocess
+
+          def gh(*args):
+              return subprocess.check_output(["gh", *args], text=True)
+
+          text = pathlib.Path("app/build.gradle.kts").read_text()
+          name = re.search(r'^\s*versionName\s*=\s*"([^"]+)"', text, re.MULTILINE)
+          if not name or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?", name[1]):
+              raise SystemExit("A supported versionName is required.")
+          tag = "v" + name[1]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          releases = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
+          if any(item["tag_name"] == tag for page in releases for item in page):
+              print(f"{tag} already exists. This merge does not create another app release.")
+          elif os.environ["DRY_RUN"] == "true":
+              print(f"Dry run: would release {tag} from {os.environ['GITHUB_SHA']} and dispatch Internal testing.")
+          else:
+              command = ["gh", "release", "create", tag, "--repo", repo, "--target", os.environ["GITHUB_SHA"],
+                         "--title", "Midnight Chess Android " + name[1], "--generate-notes"]
+              if "-" in name[1]:
+                  command.append("--prerelease")
+              subprocess.run(command, check=True)
+              # GITHUB_TOKEN-created releases do not trigger another release event.
+              subprocess.run(["gh", "workflow", "run", "release-internal.yml", "--repo", repo,
+                              "--ref", "main", "-f", f"release_tag={tag}", "-f", "dry_run=false"], check=True)
+          PY

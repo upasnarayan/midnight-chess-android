@@ -1,0 +1,270 @@
+name: Visual release review
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Exact app commit or branch to capture (blank uses this workflow commit)
+        type: string
+        required: false
+      screen_set:
+        description: Two-screen smoke test or full eight-screen review
+        type: choice
+        options: [smoke, all]
+        default: all
+  workflow_call:
+    inputs:
+      source_ref:
+        type: string
+        required: true
+      screen_set:
+        type: string
+        default: all
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.profiles.outputs.matrix }}
+      source_sha: ${{ steps.source.outputs.sha }}
+      screen_set: ${{ steps.profiles.outputs.screen_set }}
+      record: ${{ steps.scope.outputs.record }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: review-tools
+      - name: Test release-approval safeguards
+        run: python3 -m unittest discover -s review-tools/visual-review -p 'test_*.py' -v
+      - name: Determine whether app changes need recordings
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          record = True
+          if os.environ["PR_NUMBER"]:
+              pages = json.loads(subprocess.check_output([
+                  "gh", "api", "--paginate", "--slurp",
+                  f"repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{os.environ['PR_NUMBER']}/files?per_page=100"]))
+              names = [entry["filename"] for page in pages for entry in page]
+              record = any(name.startswith(("app/", "engine/", "rules/")) or
+                           name.endswith(".gradle.kts") or name == "gradle.properties" for name in names)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("record=" + str(record).lower() + "\n")
+          PY
+      - name: Resolve exact app commit
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ inputs.source_ref || github.event.pull_request.head.sha || github.sha }}
+        run: echo "sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SOURCE_REF" --jq .sha)" >> "$GITHUB_OUTPUT"
+      - name: Select screen profiles
+        id: profiles
+        env:
+          SCREEN_SET: ${{ github.event_name == 'pull_request' && 'all' || inputs.screen_set }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          profiles = [
+              ("phone-360x640-large-text", 360, 640, 320, 1.3),
+              ("phone-360x800", 360, 800, 320, 1),
+              ("phone-411x891", 411, 891, 320, 1),
+              ("phone-landscape-640x360-large-text", 640, 360, 320, 1.3),
+              ("phone-landscape-800x360", 800, 360, 320, 1),
+              ("phone-landscape-891x411", 891, 411, 320, 1),
+              ("tablet-800x1280", 800, 1280, 240, 1),
+              ("tablet-landscape-1280x800", 1280, 800, 240, 1),
+          ]
+          if os.environ["SCREEN_SET"] == "smoke":
+              profiles = [profiles[0], profiles[-1]]
+          elif os.environ["SCREEN_SET"] != "all":
+              raise SystemExit("screen_set must be smoke or all")
+          matrix = {"include": [dict(zip(("name", "width", "height", "density", "font"), row)) for row in profiles]}
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("matrix=" + json.dumps(matrix) + "\n")
+              out.write("screen_set=" + os.environ["SCREEN_SET"] + "\n")
+          PY
+  record:
+    needs: prepare
+    if: needs.prepare.outputs.record == 'true'
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          submodules: recursive
+          path: app-source
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: review-tools
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure SDK tools
+        run: |
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          python3 -c 'print("y\n" * 100)' | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Build exact app source with the isolated tour harness
+        working-directory: app-source
+        run: |
+          cp ../review-tools/visual-review/UITourTest.kt app/src/androidTest/java/io/github/upasnarayan/midnightchess/UITourTest.kt
+          mkdir -p app/src/androidTest/assets
+          cp ../review-tools/visual-review/max-captures.txt app/src/androidTest/assets/max-captures.txt
+          ./gradlew --project-dir "$PWD" assembleDebug assembleDebugAndroidTest --stacktrace
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          VISUAL_PROFILE: ${{ toJSON(matrix) }}
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: false
+          script: |
+            ./app-source/gradlew --project-dir app-source installDebug installDebugAndroidTest --stacktrace
+            python3 review-tools/visual-review/record.py --output visual-evidence/${{ matrix.name }} --profile "$VISUAL_PROFILE" --commit '${{ needs.prepare.outputs.source_sha }}' --harness '${{ github.workflow_sha }}'
+      - name: Upload screenshots and functional coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-review-${{ matrix.name }}
+          path: |
+            visual-evidence/${{ matrix.name }}/
+            app-source/app/build/reports/androidTests/
+          retention-days: 30
+      - name: Link review evidence
+        if: always()
+        env:
+          PROFILE: ${{ matrix.name }}
+          APP_COMMIT: ${{ needs.prepare.outputs.source_sha }}
+        run: |
+          echo "### $PROFILE" >> "$GITHUB_STEP_SUMMARY"
+          echo "App commit: \`$APP_COMMIT\`. Download artifact \`visual-review-$PROFILE\` from this run." >> "$GITHUB_STEP_SUMMARY"
+          echo "Open README.html for full-resolution screenshots and coverage. Failed steps remain marked in manifest.json. No videos or GIFs are generated." >> "$GITHUB_STEP_SUMMARY"
+  bundle:
+    if: always() && needs.prepare.outputs.record == 'true'
+    needs: [prepare, record]
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.upload.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: visual-review-*
+          path: downloaded-evidence
+      - name: Build one downloadable HTML review bundle
+        env:
+          PROFILES: ${{ needs.prepare.outputs.matrix }}
+          APP_COMMIT: ${{ needs.prepare.outputs.source_sha }}
+        run: python3 visual-review/bundle.py --downloads downloaded-evidence --output visual-review-bundle --profiles "$PROFILES" --commit "$APP_COMMIT"
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: visual-review-html-bundle
+          path: visual-review-bundle/
+          retention-days: 30
+      - name: Require complete successful recordings
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          if json.loads(Path("visual-review-bundle/manifest.json").read_text())["status"] != "passed":
+              raise SystemExit("Some evidence failed or is missing. The HTML bundle includes the available screenshots and status.")
+          PY
+  review-complete:
+    name: Visual review complete
+    if: always() && github.event_name == 'pull_request'
+    needs: [prepare, record, bundle]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Post evidence links on the PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          APP_COMMIT: ${{ needs.prepare.outputs.source_sha }}
+          BUNDLE_URL: ${{ needs.bundle.outputs.url }}
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" > "$RUNNER_TEMP/visual-comments.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+          url = os.environ["BUNDLE_URL"]
+          body = ("<!-- midnight-visual-review -->\n**Visual review** · `" + os.environ["APP_COMMIT"][:12] + "`\n\n"
+                  + (f"[Download HTML gallery bundle]({url}). Unzip and open **index.html**."
+                     if url else "No app recordings required, or evidence is not available yet.")
+                  + f" [Checks and status]({base}). Artifacts expire after 30 days.\n\n"
+                  + "After reviewing the evidence, approve the PR or comment "
+                  + "`Screenshots approved: " + os.environ["APP_COMMIT"] + "`")
+          (Path(os.environ["RUNNER_TEMP"]) / "visual-comment.md").write_text(body)
+          pages = json.loads((Path(os.environ["RUNNER_TEMP"]) / "visual-comments.json").read_text())
+          existing = [item for page in pages for item in page
+                      if item["user"]["login"] == "github-actions[bot]" and
+                      item["body"].startswith("<!-- midnight-visual-review -->")]
+          (Path(os.environ["RUNNER_TEMP"]) / "visual-comment-id.txt").write_text(str(existing[-1]["id"]) if existing else "")
+          PY
+          comment_id="$(cat "$RUNNER_TEMP/visual-comment-id.txt")"
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" \
+              -F body=@"$RUNNER_TEMP/visual-comment.md" >/dev/null
+          else
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/visual-comment.md"
+          fi
+      - name: Require successful evidence for the entire size matrix
+        env:
+          PREPARE: ${{ needs.prepare.result }}
+          RECORD: ${{ needs.record.result }}
+          SCREEN_SET: ${{ needs.prepare.outputs.screen_set }}
+          NEEDS_RECORDING: ${{ needs.prepare.outputs.record }}
+          BUNDLE: ${{ needs.bundle.result }}
+        run: |
+          if [ "$PREPARE" = success ] && [ "$NEEDS_RECORDING" = false ]; then
+            echo "No app changes: recordings are not required. Infrastructure review can use manually requested pilot artifacts."
+            exit 0
+          fi
+          if [ "$PREPARE" != success ] || [ "$RECORD" != success ] || [ "$BUNDLE" != success ] || [ "$SCREEN_SET" != all ]; then
+            echo "Full visual evidence is required for approval; a smoke run does not satisfy this check." >&2
+            exit 1
+          fi
+  pilot-complete:
+    name: Recording pilot complete
+    if: always() && github.event_name != 'pull_request'
+    needs: [prepare, record, bundle]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report pilot result without satisfying a PR approval check
+        env:
+          PREPARE: ${{ needs.prepare.result }}
+          RECORD: ${{ needs.record.result }}
+          BUNDLE: ${{ needs.bundle.result }}
+        run: test "$PREPARE" = success && test "$RECORD" = success && test "$BUNDLE" = success
