@@ -3,6 +3,7 @@ package io.github.upasnarayan.midnightchess
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.core.graphics.ColorUtils
@@ -1020,7 +1021,8 @@ class OfflineAppTest {
         compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Close About Midnight Chess").assertIsDisplayed()
         dialogNode("Read licenses").performScrollTo().performClick()
-        shell("input keyevent KEYCODE_BACK")
+        compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed()
+        Espresso.pressBack()
         compose.waitUntil(10000) {
             compose.onAllNodesWithContentDescription("Close About Midnight Chess").fetchSemanticsNodes().isNotEmpty()
         }
