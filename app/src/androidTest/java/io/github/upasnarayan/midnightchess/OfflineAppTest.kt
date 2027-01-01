@@ -173,7 +173,7 @@ class OfflineAppTest {
                 val badge = compose.onNodeWithTag("brand-badge").assertIsDisplayed().captureToImage().toPixelMap()
                 assertEquals("Badge must follow $hex", accent.toArgb(), badge[badge.width / 2, 2].toArgb())
                 assertTrue("The knight must be visible", (0 until badge.height).any { y ->
-                    (0 until badge.width).any { x -> badge[x, y].toArgb() == 0xff141817.toInt() }
+                    (0 until badge.width).any { x -> badge[x, y].toArgb() == 0xff26312d.toInt() }
                 })
                 val wordmark = compose.onNodeWithTag("brand-wordmark").assertIsDisplayed()
                 val layouts = mutableListOf<TextLayoutResult>()

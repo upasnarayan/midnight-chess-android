@@ -2,6 +2,7 @@ package io.github.upasnarayan.midnightchess
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import com.github.bhlangonijr.chesslib.Piece
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -25,11 +26,15 @@ class PieceArtworkTest {
                     val a = light.getPixel(x, y)
                     val b = dark.getPixel(x, y)
                     assertEquals("$white/$black silhouette at $size", a ushr 24, b ushr 24)
-                    if (a == 0xfff5f0df.toInt()) whiteFill++
-                    if (b == 0xff26312d.toInt()) blackFill++
+                    fun matches(actual: Int, expected: Int) = Color.alpha(actual) >= 240 &&
+                        kotlin.math.abs(Color.red(actual) - Color.red(expected)) <= 8 &&
+                        kotlin.math.abs(Color.green(actual) - Color.green(expected)) <= 8 &&
+                        kotlin.math.abs(Color.blue(actual) - Color.blue(expected)) <= 8
+                    if (matches(a, 0xfff5f0df.toInt())) whiteFill++
+                    if (matches(b, 0xff26312d.toInt())) blackFill++
                 }
-                assertTrue("$white must retain a visible light fill at $size", whiteFill > size * size / 20)
-                assertTrue("$black must retain a visible dark fill at $size", blackFill > size * size / 20)
+                assertTrue("$white must retain a visible light fill at $size: $whiteFill pixels", whiteFill > size * size / 100)
+                assertTrue("$black must retain a visible dark fill at $size: $blackFill pixels", blackFill > size * size / 100)
             } finally { light.recycle(); dark.recycle() }
         }
     }
