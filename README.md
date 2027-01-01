@@ -5,7 +5,8 @@ another person on the same device, get move suggestions, and revisit mistakes.
 No accounts, ads, analytics, or internet connection required.
 
 Prefer a browser? [Play the web version](https://upasnarayan.github.io/midnight-chess/).
-It is a separate app with its own layout.
+See the [web app README](https://github.com/upasnarayan/midnight-chess/blob/main/README.md)
+for its features. It is a separate app with its own layout.
 
 ## Get the app
 
