@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.inputmethod.InputMethodManager
 import android.view.WindowInsets
 import android.view.inspector.WindowInspector
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -24,6 +25,27 @@ class ShowcaseCaptureTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private lateinit var vm: ChessViewModel
     private val clicks = JSONArray()
+
+    private fun findSystemText(node: AccessibilityNodeInfo?, text: String): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.text?.toString() == text) return node
+        for (index in 0 until node.childCount) {
+            val found = findSystemText(node.getChild(index), text)
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun dismissFullscreenHelp() {
+        val button = findSystemText(instrumentation.uiAutomation.rootInActiveWindow, "Got it")
+        if (button != null) {
+            check(button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            hold(.5)
+        }
+        check(findSystemText(instrumentation.uiAutomation.rootInActiveWindow, "Viewing full screen") == null) {
+            "Android fullscreen tutorial is covering the native capture"
+        }
+    }
 
     private fun hold(seconds: Double) {
         instrumentation.runOnMainSync {
@@ -70,6 +92,7 @@ class ShowcaseCaptureTest {
     }
 
     private fun captureScreenshot(name: String) {
+        dismissFullscreenHelp()
         val output = File("/sdcard/Download/midnight-showcase")
         check(output.isDirectory || output.mkdirs())
         val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
@@ -108,6 +131,7 @@ class ShowcaseCaptureTest {
         compose.onNodeWithText("Theme").assertIsDisplayed()
         compose.onNodeWithText("About").assertIsDisplayed()
         hold(1.0)
+        dismissFullscreenHelp()
         val start = SystemClock.elapsedRealtime()
         hold(1.0)
         when (stage) {

@@ -28,6 +28,7 @@ adb("shell", "settings", "put", "system", "font_scale", "1.0")
 adb("shell", "settings", "put", "global", "animator_duration_scale", "1.0")
 adb("shell", "settings", "put", "global", "window_animation_scale", "1.0")
 adb("shell", "settings", "put", "global", "transition_animation_scale", "1.0")
+adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 ime = f"{PACKAGE}.test/{PACKAGE}.ShowcaseKeyboard"
 adb("shell", "ime", "enable", ime)
 adb("shell", "ime", "set", ime)
