@@ -33,6 +33,12 @@ Source: https://github.com/notofonts/noto-fonts/blob/main/hinted/ttf/NotoSansSym
 Expected SHA-256: `630846d528dbe4c4981370a4d0a9475a1fd1491a129bb411f8e157cdb5de13c6`.
 The generator verifies six-glyph coverage and rejects color-font tables.
 
+The launcher icon uses the same bundled knight outline as the game, without
+wordmark text, on the default green background. Its static vector paths do not
+load a font or depend on device emoji. `scripts/generate_launcher_icon.py`
+reproduces the drawable from the bundled six-glyph font. The in-game header
+retains bold `midnight`, regular muted `chess`, and an accent-colored period.
+
 Repeated board reads reuse one replayed board and its finished-state result until
 the saved move list changes. Callers must treat that board as read-only. Move and
 undo animation preparation replays history once, and board-flip animation
