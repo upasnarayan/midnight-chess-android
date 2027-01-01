@@ -123,6 +123,10 @@ your own PR. After reviewing its screenshots, use the exact `Screenshots approve
 comment supplied with the evidence. The release guard validates that approval
 against the tested commit, its completion time, and the comment author's write
 permission. A reviewer's standard approving review is also accepted.
+If GitHub clears a workflow run's PR associations after merging, the guard
+requires the persistent GitHub Actions evidence comment on that PR to identify
+the exact successful run and tested head. Manual runs and user-written evidence
+comments cannot substitute for the workflow's comment.
 Only after the app PR is approved and merged to `main` does a new app version
 create a GitHub release and dispatch Internal testing. Neither PR is merged
 automatically by this review workflow. CI-only changes do not publish an app.

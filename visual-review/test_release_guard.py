@@ -31,6 +31,29 @@ class ReleaseGuardTest(unittest.TestCase):
     def test_owner_comment_after_evidence_allows_merged_pr(self):
         self.assertEqual(self.check()["pullRequest"], 2)
 
+    def test_merged_run_with_cleared_association_uses_persisted_workflow_comment(self):
+        run = self.responses[next(key for key in self.responses if "/runs?event=" in key)]["workflow_runs"][0]
+        run["pull_requests"] = []
+        evidence = {
+            "user": {"login": "github-actions[bot]", "type": "Bot"},
+            "body": f"<!-- midnight-visual-review -->\n[Checks](https://github.com/{REPO}/actions/runs/7)"
+                    f"\n`Screenshots approved: {HEAD}`",
+        }
+        comments = self.responses[f"repos/{REPO}/issues/2/comments?per_page=100"]
+        comments.append(evidence)
+        self.assertEqual(7, self.check()["visualRun"])
+        for key, replacement in (("user", {"login": "owner", "type": "User"}),
+                                 ("body", evidence["body"].replace("/runs/7)", "/runs/8)")),
+                                 ("body", evidence["body"].replace(HEAD, "c" * 40))):
+            original = evidence[key]
+            evidence[key] = replacement
+            with self.assertRaisesRegex(RuntimeError, "Exact PR head"):
+                self.check()
+            evidence[key] = original
+        run["pull_requests"] = [{"number": 3}]
+        with self.assertRaisesRegex(RuntimeError, "Exact PR head"):
+            self.check()
+
     def test_direct_push_is_rejected(self):
         self.responses[f"repos/{REPO}/commits/{SHA}/pulls"] = []
         with self.assertRaisesRegex(RuntimeError, "direct pushes"):

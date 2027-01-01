@@ -40,11 +40,20 @@ def validate(repo, commit, get=api, listing=list_api):
         raise RuntimeError("Merged app/build sources differ from the recorded PR head. Update and retest the PR before release.")
     runs = get(f"repos/{repo}/actions/workflows/visual-review.yml/runs"
                f"?event=pull_request&head_sha={head}&status=success&per_page=30")["workflow_runs"]
+    comments = listing(f"repos/{repo}/issues/{pr['number']}/comments?per_page=100")
     verified = None
     for run in runs:
         if run["event"] != "pull_request" or run["head_sha"] != head or run["conclusion"] != "success":
             continue
-        if not any(item["number"] == pr["number"] for item in run["pull_requests"]):
+        associated = any(item["number"] == pr["number"] for item in run["pull_requests"])
+        # GitHub can clear run associations after merging; the workflow's PR comment persists.
+        if not associated and not run["pull_requests"]:
+            associated = any(
+                comment["user"]["login"] == "github-actions[bot]" and comment["user"]["type"] == "Bot"
+                and comment["body"].startswith("<!-- midnight-visual-review -->")
+                and f"https://github.com/{repo}/actions/runs/{run['id']})" in comment["body"]
+                and f"`Screenshots approved: {head}`" in comment["body"] for comment in comments)
+        if not associated:
             continue
         jobs = get(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
         if any(job["name"] == "Visual review complete" and job["conclusion"] == "success" for job in jobs):
@@ -67,7 +76,6 @@ def validate(repo, commit, get=api, listing=list_api):
     approvals = [review for review in latest.values()
                  if review["state"] == "APPROVED" and review["commit_id"] == head
                  and timestamp(review["submitted_at"]) >= ready and authorized(review["user"]["login"])]
-    comments = listing(f"repos/{repo}/issues/{pr['number']}/comments?per_page=100")
     owner_approval = any(
         comment["body"].strip() == f"Screenshots approved: {head}"
         and comment["user"]["type"] == "User" and timestamp(comment["created_at"]) >= ready
