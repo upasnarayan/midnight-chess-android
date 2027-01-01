@@ -389,6 +389,17 @@ exercise the responsive layouts; these are emulator configurations, not physical
 hardware certifications. The artifact includes dimensions and board bounds.
 Its screenshot test is skipped unless explicitly enabled by that workflow.
 
+Reusable listing PNGs are archived in `store-listing-assets/`, grouped into
+phone, 7-inch-class tablet, 10-inch-class tablet, milestone phone screenshots,
+and branding. `manifest.json` records dimensions, file sizes, SHA-256 checksums,
+source versions and capture runs. Native screenshots are kept unedited.
+The launcher icon is 512x512 and the feature graphic is 1024x500. These images
+can be downloaded from the repository without depending on expiring Actions
+artifacts. The alpha16 game screenshots also represent alpha17, whose only
+visual change is the separately archived launcher icon.
+Video, raw clips and music are not committed here; adding them requires the
+owner's explicit approval of the video cut.
+
 The Android privacy policy is bundled for offline reading under **About →
 Privacy policy** and published at
 https://upasnarayan.github.io/midnight-chess/android-privacy.html for Play Console.
