@@ -1019,14 +1019,10 @@ private fun PieceDrawing(piece: Piece, modifier: Modifier) {
 private fun TrainingTools(vm: ChessViewModel, onSuggest: () -> Unit, onReset: () -> Unit, onSettings: () -> Unit) {
     val board = remember(vm.state.moves) { vm.board }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DialogAction("Suggest move", onSuggest, outlined = true,
-                    enabled = vm.busy == null && !vm.computerTurn && !board.finished,
-                    modifier = Modifier.weight(1f).fillMaxHeight())
-                DialogAction("Reset to last good move", onReset, outlined = true,
-                    enabled = vm.busy == null && !vm.computerTurn && vm.state.moves.isNotEmpty(),
-                    modifier = Modifier.weight(1f).fillMaxHeight())
-            }
+            DialogAction("Suggest move", onSuggest, outlined = true,
+                enabled = vm.busy == null && !vm.computerTurn && !board.finished)
+            DialogAction("Reset to last good move", onReset, outlined = true,
+                enabled = vm.busy == null && !vm.computerTurn && vm.state.moves.isNotEmpty())
             DialogAction("Suggestion settings", onSettings, outlined = true, enabled = vm.busy == null)
             Text("${vm.state.hints.time} ms · Depth ${vm.state.hints.depth}", style = MaterialTheme.typography.bodySmall)
             if (!vm.state.computer) {
