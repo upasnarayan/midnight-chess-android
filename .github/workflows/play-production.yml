@@ -1,0 +1,60 @@
+name: Promote tested app release to production
+on:
+  pull_request:
+    paths:
+      - .github/workflows/play-production.yml
+      - scripts/promote_play_release.py
+      - scripts/test_promote_play_release.py
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing internally tested GitHub release tag
+        required: true
+        type: string
+        default: v0.1.0-alpha.17
+      dry_run:
+        description: Validate the promotion without committing any Play changes
+        type: boolean
+        default: true
+      release_status:
+        description: Draft prepares a release; completed requests production rollout/review
+        type: choice
+        options: [draft, completed]
+        default: draft
+permissions:
+  contents: read
+concurrency:
+  group: play-production
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s scripts -p 'test_promote_play_release.py' -v
+  promote:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: play-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test production promotion safeguards
+        run: python3 -m unittest discover -s scripts -p 'test_promote_play_release.py' -v
+      - name: Promote the existing internal bundle without resigning or reuploading
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_STATUS: ${{ inputs.release_status }}
+        run: python3 scripts/promote_play_release.py

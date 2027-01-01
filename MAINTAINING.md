@@ -335,6 +335,34 @@ once, with additional checkpoints for loading, open dialogs and final boards.
 
 ### Internal-test upload mechanics
 
+#### Promoting a tested release to production
+
+**Promote tested app release to production** (`play-production.yml`) promotes
+an existing completed internal-test version. It does not rebuild, resign or
+upload another AAB. Both the app release and matching `play-internal-<code>`
+source release must identify the same main-history commit and version.
+
+Before enabling it, create a **play-production** GitHub environment with a
+main-only deployment branch policy and a required reviewer. Add
+`PLAY_SERVICE_ACCOUNT_JSON` there using the existing service account, with
+Google Play permissions to manage production releases for this app. Keep
+production credentials separate from the internal-test environment; the
+workflow does not copy or bypass those environment secrets.
+
+Dispatch on `main` with the release tag (for example `v0.1.0-alpha.17`).
+Keep **dry_run** enabled first. It validates a temporary Play edit and deletes it
+without committing. **draft** is the default release status; with dry_run off it
+creates a production draft without submitting it for review or starting a public
+rollout. Finish the listing, app-content forms, countries and review requirements
+in Play Console. Choosing **completed** with dry_run off explicitly requests
+production rollout/review, subject to Google approval, managed publishing and
+account eligibility. It refuses to overwrite another draft or active rollout
+or replace a newer production version.
+
+No new signing key is needed for promotion. The existing upload certificate may
+be self-signed; Google Play App Signing uses the configured app-signing key for
+installs. Do not regenerate either key for a track change.
+
 Normal flow: publish the reviewed GitHub app release. The version tag must match
 the app's `versionName`, and its `versionCode` must be unused on Play. The trigger
 uses short English notes linking to the full GitHub release notes. The workflow
