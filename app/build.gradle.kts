@@ -25,8 +25,8 @@ android {
             ?.takeIf { it.isNotBlank() }?.let {
                 require(it.matches(Regex("[1-9][0-9]*"))) { "PLAY_VERSION_CODE must be a positive whole number." }
                 it.toInt().also { code -> require(code <= 2100000000) { "PLAY_VERSION_CODE exceeds the Play limit." } }
-            } ?: 16
-        versionName = "0.1.0-alpha.16"
+            } ?: 17
+        versionName = "0.1.0-alpha.17"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
         externalNativeBuild {

@@ -458,7 +458,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                 "licenses" -> AppDialog("Licenses", { dialog = "about" }) {
                     val licenses = remember(context) {
                         listOf("NOTICE.txt", "STOCKFISH-GPL-3.0.txt", "CHESSLIB-APACHE-2.0.txt",
-                            "CHESS-FONT-OFL.txt", "WORDMARK-ROBOTO-APACHE-2.0.txt").map { file ->
+                            "CHESS-FONT-OFL.txt").map { file ->
                             context.assets.open(file).bufferedReader().use { it.readText() }
                         }
                     }
