@@ -349,7 +349,7 @@ Google Play permissions to manage production releases for this app. Keep
 production credentials separate from the internal-test environment; the
 workflow does not copy or bypass those environment secrets.
 
-Dispatch on `main` with the release tag (for example `v0.1.0-alpha.17`).
+Dispatch on `main` with the release tag (for example `v1.0.0`, version code 18).
 Keep **dry_run** enabled first. It validates a temporary Play edit and deletes it
 without committing. **draft** is the default release status; with dry_run off it
 creates a production draft without submitting it for review or starting a public
