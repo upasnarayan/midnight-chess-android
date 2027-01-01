@@ -26,6 +26,9 @@ class PieceArtworkTest {
                     val a = light.getPixel(x, y)
                     val b = dark.getPixel(x, y)
                     assertEquals("$white/$black silhouette at $size", a ushr 24, b ushr 24)
+                    val coordinateGutter = y >= size * 9 / 10 || (y >= size * 2 / 3 && x >= size * 7 / 8)
+                    if (coordinateGutter)
+                        assertEquals("$white must leave board coordinates clear at $size ($x, $y)", 0, Color.alpha(a))
                     fun matches(actual: Int, expected: Int) = Color.alpha(actual) >= 240 &&
                         kotlin.math.abs(Color.red(actual) - Color.red(expected)) <= 8 &&
                         kotlin.math.abs(Color.green(actual) - Color.green(expected)) <= 8 &&
