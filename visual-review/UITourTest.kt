@@ -405,9 +405,11 @@ class UITourTest {
             checkpoint("policy", "Offline privacy policy, public URL and contact")
             close("Privacy policy")
             dialog("Read licenses").performScrollTo().performClick()
-            compose.onNodeWithTag("dialog-body-About Midnight Chess").performTouchInput { swipeUp() }
+            compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed()
+            compose.onNodeWithTag("dialog-body-Licenses").performTouchInput { swipeUp() }
             checkpoint("licenses", "Bundled corresponding-source and license notices")
             hold()
+            close("Licenses")
             close("About Midnight Chess")
         }
         stage("restore-save", "Restore the actual saved game, theme, and board orientation") {

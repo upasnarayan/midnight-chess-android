@@ -421,19 +421,21 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                     Text("Stockfish 19 Lite (Stockfish.js 19.0.2 native build): GPLv3. Chesslib 1.3.7: Apache 2.0. App source: GPLv3.")
                     SelectionText("https://github.com/upasnarayan/midnight-chess-android")
                     Text("Licenses and corresponding source instructions are bundled with the app.")
-                    var licenses by remember { mutableStateOf<String?>(null) }
-                    DialogAction("Read licenses", outlined = true, onClick = {
-                        licenses = context.assets.open("NOTICE.txt").bufferedReader().use { it.readText() } +
-                            "\n\n" + context.assets.open("STOCKFISH-GPL-3.0.txt").bufferedReader().use { it.readText() } +
-                            "\n\n" + context.assets.open("CHESSLIB-APACHE-2.0.txt").bufferedReader().use { it.readText() }
-                    })
-                    licenses?.let { SelectionText(it) }
+                    DialogAction("Read licenses", outlined = true, onClick = { dialog = "licenses" })
                 }
                 "privacy" -> AppDialog("Privacy policy", { dialog = "about" }) {
                     val policy = remember(context) {
                         context.assets.open("privacy-policy.txt").bufferedReader().use { it.readText() }
                     }
                     policy.trim().split("\n\n").forEach { SelectionText(it) }
+                }
+                "licenses" -> AppDialog("Licenses", { dialog = "about" }) {
+                    val licenses = remember(context) {
+                        listOf("NOTICE.txt", "STOCKFISH-GPL-3.0.txt", "CHESSLIB-APACHE-2.0.txt").map { file ->
+                            context.assets.open(file).bufferedReader().use { it.readText() }
+                        }
+                    }
+                    licenses.forEach { SelectionText(it) }
                 }
             }
             if (vm.promotion.isNotEmpty()) AppDialog("Promote pawn", vm::cancelPromotion) {
