@@ -24,6 +24,18 @@ def adb(*args):
     return run("adb", *args)
 
 
+def display_configuration(profile):
+    width = round(profile["width"] * profile["density"] / 160)
+    height = round(profile["height"] * profile["density"] / 160)
+    rotate = width > height and profile["name"].startswith("phone-")
+    return [
+        ("shell", "wm", "size", f"{height}x{width}" if rotate else f"{width}x{height}"),
+        ("shell", "settings", "put", "system", "accelerometer_rotation", "0"),
+        ("shell", "settings", "put", "system", "user_rotation", "1" if rotate else "0"),
+        ("shell", "wm", "density", str(profile["density"])),
+    ]
+
+
 def write_gallery(output, manifest):
     titles = {
         "01-play": "Loading, play, special moves and promotion",
@@ -99,6 +111,8 @@ def main():
     height = round(profile["height"] * profile["density"] / 160)
     original_font = adb("shell", "settings", "get", "system", "font_scale")
     original_motion = adb("shell", "settings", "get", "global", "animator_duration_scale")
+    original_rotation = adb("shell", "settings", "get", "system", "user_rotation")
+    original_auto_rotation = adb("shell", "settings", "get", "system", "accelerometer_rotation")
     manifest = {
         "appCommit": args.commit, "harnessCommit": args.harness, "profile": profile,
         "requestedPixels": [width, height], "api": adb("shell", "getprop", "ro.build.version.sdk"),
@@ -113,8 +127,8 @@ def main():
         "chapters": [], "status": "failed",
     }
     try:
-        adb("shell", "wm", "size", f"{width}x{height}")
-        adb("shell", "wm", "density", str(profile["density"]))
+        for command in display_configuration(profile):
+            adb(*command)
         adb("shell", "settings", "put", "system", "font_scale", str(profile["font"]))
         adb("shell", "settings", "put", "global", "animator_duration_scale", "1")
         for application_id in (PACKAGE, f"{PACKAGE}.test"):
@@ -180,7 +194,9 @@ def main():
         cleanup = []
         commands = [("shell", "wm", "size", "reset"), ("shell", "wm", "density", "reset")]
         for namespace, name, value in (("system", "font_scale", original_font),
-                                       ("global", "animator_duration_scale", original_motion)):
+                                       ("global", "animator_duration_scale", original_motion),
+                                       ("system", "user_rotation", original_rotation),
+                                       ("system", "accelerometer_rotation", original_auto_rotation)):
             commands.append(("shell", "settings", "delete" if value == "null" else "put",
                              namespace, name, *([] if value == "null" else [value])))
         for command in commands:

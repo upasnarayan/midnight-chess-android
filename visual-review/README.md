@@ -28,6 +28,9 @@ native frame-clock tests retain that responsibility.
 After display/font configuration changes, setup warms up the app and launcher
 and waits for accessibility idle before the first captured chapter. This lets
 the emulator's tablet taskbar/navigation layout settle without adding an app delay.
+Phone landscape profiles rotate a portrait-configured device rather than only
+making its unrotated window wider. This preserves real landscape navigation-bar
+placement and avoids misleading empty bottom insets. Rotation settings are restored.
 
 ## Proposed review matrix
 
