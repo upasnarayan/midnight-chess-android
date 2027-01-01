@@ -10,7 +10,7 @@ on:
       screen_set:
         description: Two-screen smoke test or full eight-screen review
         type: choice
-        options: [smoke, all]
+        options: [smoke, navigation, all]
         default: all
   workflow_call:
     inputs:
@@ -82,6 +82,8 @@ jobs:
           ]
           if os.environ["SCREEN_SET"] == "smoke":
               profiles = [profiles[0], profiles[-1]]
+          elif os.environ["SCREEN_SET"] == "navigation":
+              profiles = [profiles[3], profiles[4]]
           elif os.environ["SCREEN_SET"] != "all":
               raise SystemExit("screen_set must be smoke or all")
           matrix = {"include": [dict(zip(("name", "width", "height", "density", "font"), row)) for row in profiles]}

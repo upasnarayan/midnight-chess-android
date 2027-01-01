@@ -199,15 +199,27 @@ private fun actionColumnWidths(): List<Dp> {
     }
 }
 
-private data class ControlLayout(val dense: Boolean, val allActions: Boolean, val legend: Boolean)
+internal data class ControlLayout(val dense: Boolean, val allActions: Boolean, val legend: Boolean,
+    val twoColumns: Boolean = false)
+
+internal data class ControlCandidate(val layout: ControlLayout, val requiredHeight: Int, val labelsFit: Boolean)
+
+internal fun chooseControlLayout(candidates: List<ControlCandidate>, height: Int): ControlLayout =
+    candidates.firstOrNull { it.labelsFit && it.requiredHeight <= height }?.layout
+        ?: ControlLayout(true, false, false)
 
 @Composable
 private fun controlLayout(width: Dp, height: Dp, landscape: Boolean): ControlLayout {
+    return chooseControlLayout(controlCandidates(width, landscape), with(LocalDensity.current) { height.roundToPx() })
+}
+
+@Composable
+internal fun controlCandidates(width: Dp, landscape: Boolean): List<ControlCandidate> {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val columns = actionColumnWidths()
     val typography = MaterialTheme.typography
-    return remember(width, height, landscape, density, measurer, columns, typography) {
+    return remember(width, landscape, density, measurer, columns, typography) {
         with(density) {
             fun textHeight(text: String, style: TextStyle, available: Int = width.roundToPx()) =
                 measurer.measure(text, style, constraints = Constraints(maxWidth = available.coerceAtLeast(1))).size.height
@@ -236,7 +248,12 @@ private fun controlLayout(width: Dp, height: Dp, landscape: Boolean): ControlLay
                 if (measured.lineCount > 1 || measured.hasVisualOverflow) labelsFit = false
                 maxOf(48.dp.roundToPx(), measured.size.height + 2 * (6.dp.roundToPx() + 4.dp.roundToPx()))
             }.max()
-            fun actionHeight(dense: Boolean): Int {
+            fun actionHeight(dense: Boolean, twoColumns: Boolean): Int {
+                if (twoColumns) {
+                    val slots = List(2) { (width - 6.dp) / 2 }
+                    return listOf(listOf("Undo", "Suggest"), listOf("New", "Flip"), listOf("History", "Training"))
+                        .sumOf { buttonRow(it, slots) } + 8.dp.roundToPx()
+                }
                 if (dense) {
                     val oneRow = columns.reduce { total, value -> total + value } + 66.dp <= width
                     val extra = if (oneRow) (width - columns.reduce { total, value -> total + value } - 66.dp) / 3 else 0.dp
@@ -264,19 +281,25 @@ private fun controlLayout(width: Dp, height: Dp, landscape: Boolean): ControlLay
                 legendLine = maxOf(legendLine, text.size.height, 11.dp.roundToPx())
             }
             val legend = legendRows * legendLine + (legendRows - 1) * 4.dp.roundToPx()
+            val candidates = mutableListOf<ControlCandidate>()
+            var threeColumnLabelsFit = false
             for (choice in listOf(ControlLayout(false, true, true), ControlLayout(false, true, false),
-                ControlLayout(true, true, false))) {
+                ControlLayout(true, true, false), ControlLayout(true, true, false, twoColumns = true))) {
                 labelsFit = true
-                if (!choice.dense && minimumBrand + headerButtons > width.roundToPx()) continue
+                if (choice.twoColumns && threeColumnLabelsFit) continue
+                val actions = actionHeight(choice.dense, choice.twoColumns)
+                if (!choice.twoColumns) threeColumnLabelsFit = threeColumnLabelsFit || labelsFit
+                if (!choice.dense && minimumBrand + headerButtons > width.roundToPx()) labelsFit = false
                 val strip = name + captureHeight(choice.dense) + if (choice.dense) 0 else 2.dp.roundToPx()
                 val gaps = if (landscape) (if (choice.dense) 4.dp else 8.dp).roundToPx()
                     else (if (choice.dense) 1.dp else 4.dp).roundToPx() * 6
-                val required = strip * 2 + status + (if (choice.dense) denseHeader else normalHeader) +
-                    actionHeight(choice.dense) + (if (choice.legend) legend else 0) + gaps
-                if (labelsFit && required <= height.roundToPx()) return@remember choice
+                val required = strip * 2 + status + (if (choice.twoColumns) maxOf(denseHeader, 48.dp.roundToPx())
+                    else if (choice.dense) denseHeader else normalHeader) +
+                    actions + (if (choice.legend) legend else 0) + gaps
+                candidates += ControlCandidate(choice, required, labelsFit)
             }
+            candidates
         }
-        ControlLayout(true, false, false)
     }
 }
 
@@ -299,9 +322,11 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
                     val middle = Modifier.weight(1f).fillMaxWidth()
                     Column(if (layout.allActions) middle else middle.verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.SpaceEvenly) {
-                        GameHeader(showDialog, Modifier.fillMaxWidth(), compact = layout.dense, dense = layout.dense)
+                        GameHeader(showDialog, Modifier.fillMaxWidth(), compact = layout.dense, dense = layout.dense,
+                            options = layout.twoColumns)
                         GameStatus(vm)
-                        if (layout.dense) CompactActions(vm, showDialog, showSecondary = layout.allActions)
+                        if (layout.twoColumns) NarrowActions(vm, showDialog)
+                        else if (layout.dense) CompactActions(vm, showDialog, showSecondary = layout.allActions)
                         else MainActions(vm, showDialog, spacious = false, gap = if (rail >= 400.dp) 10.dp else 6.dp)
                         if (layout.legend) BoardLegend(palette)
                     }
@@ -318,13 +343,15 @@ private fun BoardFirstScreen(vm: ChessViewModel, palette: BoardPalette, showDial
             val side = (maxWidth - 16.dp).coerceAtLeast(1.dp)
             val layout = controlLayout(side, maxHeight - side, landscape = false)
             SpacedPortrait(maxHeight, !layout.allActions, layout.dense,
-                header = { GameHeader(showDialog, Modifier.fillMaxWidth(), layout.dense, layout.dense) },
+                header = { GameHeader(showDialog, Modifier.fillMaxWidth(), layout.dense, layout.dense,
+                    options = layout.twoColumns) },
                 status = { GameStatus(vm) },
                 opponent = { PlayerLabel(top, vm, tight = layout.dense, smallCaptures = layout.dense) },
                 player = { PlayerLabel(top.flip(), vm, tight = layout.dense, smallCaptures = layout.dense) },
                 legend = { if (layout.legend) BoardLegend(palette) },
                 actions = {
-                    if (layout.dense) CompactActions(vm, showDialog, showSecondary = layout.allActions)
+                    if (layout.twoColumns) NarrowActions(vm, showDialog)
+                    else if (layout.dense) CompactActions(vm, showDialog, showSecondary = layout.allActions)
                     else MainActions(vm, showDialog, spacious = false, gap = if (side >= 400.dp) 10.dp else 6.dp)
                 },
                 board = { BoardArea(vm, palette, Modifier.size(side), compact = true) })
@@ -420,19 +447,21 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
                     Text("Stockfish 19 Lite (Stockfish.js 19.0.2 native build): GPLv3. Chesslib 1.3.7: Apache 2.0. App source: GPLv3.")
                     SelectionText("https://github.com/upasnarayan/midnight-chess-android")
                     Text("Licenses and corresponding source instructions are bundled with the app.")
-                    var licenses by remember { mutableStateOf<String?>(null) }
-                    DialogAction("Read licenses", outlined = true, onClick = {
-                        licenses = context.assets.open("NOTICE.txt").bufferedReader().use { it.readText() } +
-                            "\n\n" + context.assets.open("STOCKFISH-GPL-3.0.txt").bufferedReader().use { it.readText() } +
-                            "\n\n" + context.assets.open("CHESSLIB-APACHE-2.0.txt").bufferedReader().use { it.readText() }
-                    })
-                    licenses?.let { SelectionText(it) }
+                    DialogAction("Read licenses", outlined = true, onClick = { dialog = "licenses" })
                 }
                 "privacy" -> AppDialog("Privacy policy", { dialog = "about" }) {
                     val policy = remember(context) {
                         context.assets.open("privacy-policy.txt").bufferedReader().use { it.readText() }
                     }
                     policy.trim().split("\n\n").forEach { SelectionText(it) }
+                }
+                "licenses" -> AppDialog("Licenses", { dialog = "about" }) {
+                    val licenses = remember(context) {
+                        listOf("NOTICE.txt", "STOCKFISH-GPL-3.0.txt", "CHESSLIB-APACHE-2.0.txt").map { file ->
+                            context.assets.open(file).bufferedReader().use { it.readText() }
+                        }
+                    }
+                    licenses.forEach { SelectionText(it) }
                 }
             }
             if (vm.promotion.isNotEmpty()) AppDialog("Promote pawn", vm::cancelPromotion) {
@@ -468,7 +497,7 @@ fun MidnightApp(vm: ChessViewModel = viewModel()) {
 
 @Composable
 private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false,
-    dense: Boolean = false) {
+    dense: Boolean = false, options: Boolean = false) {
     Row(modifier.heightIn(min = if (dense) 24.dp else if (compact) 40.dp else 48.dp).testTag("game-header"),
         verticalAlignment = Alignment.CenterVertically) {
         val colors = MaterialTheme.colorScheme
@@ -492,6 +521,20 @@ private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifi
         if (!compact) {
             TextButton(onClick = { showDialog("theme") }) { Text("Theme") }
             TextButton(onClick = { showDialog("about") }) { Text("About") }
+        }
+        if (options) {
+            var expanded by rememberSaveable { mutableStateOf(false) }
+            Box {
+                IconButton({ expanded = !expanded }, Modifier.size(48.dp).testTag("more-options")
+                    .semantics { contentDescription = "More options" }) {
+                    Text("\u22ee", color = colors.primary, fontSize = 24.sp)
+                }
+                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                    for ((label, dialog) in listOf("Theme" to "theme", "About" to "about")) {
+                        DropdownMenuItem(text = { Text(label) }, onClick = { expanded = false; showDialog(dialog) })
+                    }
+                }
+            }
         }
     }
 }
@@ -630,6 +673,40 @@ private fun GameStatus(vm: ChessViewModel) {
             Modifier.clickable(role = Role.Button, onClick = vm::scheduleComputer),
             color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall, maxLines = 1)
     }
+    }
+}
+
+@Composable
+private fun NarrowActions(vm: ChessViewModel, showDialog: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag("main-actions"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (labels in listOf(listOf("Undo", "Suggest"), listOf("New", "Flip"), listOf("History", "Training"))) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (label in labels) {
+                    val enabled = when (label) {
+                        "Undo" -> vm.state.moves.isNotEmpty() &&
+                            !(vm.state.computer && !vm.state.humanWhite && vm.state.moves.size == 1)
+                        "Suggest" -> vm.busy == null && !vm.computerTurn && !vm.board.finished
+                        else -> true
+                    }
+                    DialogAction(label, {
+                        when (label) {
+                            "Undo" -> vm.undo()
+                            "Suggest" -> vm.suggest()
+                            "Flip" -> vm.flip()
+                            "New" -> showDialog("new")
+                            "History" -> showDialog("history")
+                            "Training" -> showDialog("training")
+                        }
+                    }, modifier = Modifier.weight(1f).semantics {
+                        when (label) {
+                            "New" -> contentDescription = "New game"
+                            "Flip" -> contentDescription = "Flip board"
+                        }
+                    }, outlined = label != "New", enabled = enabled, compact = true)
+                }
+            }
+        }
     }
 }
 
@@ -1002,14 +1079,10 @@ private fun PieceDrawing(piece: Piece, modifier: Modifier) {
 private fun TrainingTools(vm: ChessViewModel, onSuggest: () -> Unit, onReset: () -> Unit, onSettings: () -> Unit) {
     val board = remember(vm.state.moves) { vm.board }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DialogAction("Suggest move", onSuggest, outlined = true,
-                    enabled = vm.busy == null && !vm.computerTurn && !board.finished,
-                    modifier = Modifier.weight(1f).fillMaxHeight())
-                DialogAction("Reset to last good move", onReset, outlined = true,
-                    enabled = vm.busy == null && !vm.computerTurn && vm.state.moves.isNotEmpty(),
-                    modifier = Modifier.weight(1f).fillMaxHeight())
-            }
+            DialogAction("Suggest move", onSuggest, outlined = true,
+                enabled = vm.busy == null && !vm.computerTurn && !board.finished)
+            DialogAction("Reset to last good move", onReset, outlined = true,
+                enabled = vm.busy == null && !vm.computerTurn && vm.state.moves.isNotEmpty())
             DialogAction("Suggestion settings", onSettings, outlined = true, enabled = vm.busy == null)
             Text("${vm.state.hints.time} ms · Depth ${vm.state.hints.depth}", style = MaterialTheme.typography.bodySmall)
             if (!vm.state.computer) {

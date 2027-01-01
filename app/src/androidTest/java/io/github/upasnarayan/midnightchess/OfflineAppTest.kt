@@ -360,6 +360,92 @@ class OfflineAppTest {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
     }
 
+    private fun assertReachableAction(label: String) {
+        val node = mainNode(label)
+        if (!node.isDisplayed()) node.performScrollTo()
+        node.assertIsDisplayed().assertHasClickAction()
+        val bounds = node.getUnclippedBoundsInRoot()
+        val visible = node.fetchSemanticsNode().boundsInRoot
+        val density = compose.activity.resources.displayMetrics.density
+        assertEquals("$label width must not be clipped", (bounds.right - bounds.left).value * density,
+            visible.width, density)
+        assertEquals("$label height must not be clipped", (bounds.bottom - bounds.top).value * density,
+            visible.height, density)
+        val layouts = mutableListOf<TextLayoutResult>()
+        val text = compose.onNodeWithText(label, useUnmergedTree = true)
+        text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val textBounds = text.getUnclippedBoundsInRoot()
+        val widthPx = (textBounds.right - textBounds.left).value * density
+        val heightPx = (textBounds.bottom - textBounds.top).value * density
+        // Match the existing geometry checks' one-pixel tolerance for Compose's fast text path.
+        assertTrue("$label text must fit without truncation: ${layouts.map {
+            "size=${it.size}, paragraph=${it.multiParagraph.width}x${it.multiParagraph.height}, lines=${it.lineCount}"
+        }}, visible=${widthPx}x$heightPx", layouts.isNotEmpty() && layouts.all {
+            !it.multiParagraph.didExceedMaxLines && it.lineCount > 0 &&
+                it.getLineBottom(it.lineCount - 1) <= heightPx + 1 &&
+                (0 until it.lineCount).all { line ->
+                    it.getLineLeft(line) >= -1 && it.getLineRight(line) <= widthPx + 1
+                }
+        })
+    }
+
+    @Test fun twoHundredPercentTextKeepsAllControlsReachableOn360x800() {
+        val density = compose.activity.resources.displayMetrics.density
+        val originalScale = compose.activity.resources.configuration.fontScale
+        try {
+            shell("wm size ${(360 * density).toInt()}x${(800 * density).toInt()}")
+            shell("settings put system font_scale 2.0")
+            compose.waitUntil(10000) {
+                val config = compose.activity.resources.configuration
+                kotlin.math.abs(config.screenWidthDp - 360) <= 2 &&
+                    kotlin.math.abs(config.screenHeightDp - 800) <= 2 &&
+                    kotlin.math.abs(config.fontScale - 2f) < .01f &&
+                    compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty()
+            }
+            for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training", "Theme", "About"))
+                assertReachableAction(label)
+            shell("input keyevent KEYCODE_BACK")
+            compose.waitUntil(10000) { compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+            for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training"))
+                compose.onNode(hasText(label) and !hasAnyAncestor(isPopup())).assertIsDisplayed()
+            val bitmap = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            saveValidationArtifact("accessibility-360x800-text-200-percent.png", "image/png") {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+            bitmap.recycle()
+        } finally {
+            shell("settings put system font_scale $originalScale")
+            shell("wm size reset")
+        }
+    }
+
+    @Test fun exceptionallyNarrowWindowShowsSixActionsWithoutOverflowDuplicates() {
+        val density = compose.activity.resources.displayMetrics.density
+        try {
+            shell("wm size ${(196 * density).toInt()}x${(800 * density).toInt()}")
+            compose.waitUntil(10000) {
+                kotlin.math.abs(compose.activity.resources.configuration.screenWidthDp - 196) <= 2 &&
+                    compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty()
+            }
+            val labels = listOf("Undo", "Suggest", "New", "Flip", "History", "Training")
+            for (label in labels) assertReachableAction(label)
+            val rows = labels.chunked(2).map { pair ->
+                pair.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot() }
+            }
+            for ((left, right) in rows) {
+                assertEquals(left.top.value, right.top.value, 1f)
+                assertTrue(left.right <= right.left)
+            }
+            assertTrue(rows.zipWithNext().all { (upper, lower) -> upper[0].bottom <= lower[0].top })
+            val board = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
+            val screen = compose.onNodeWithTag("game-screen").getUnclippedBoundsInRoot()
+            assertEquals((screen.right - screen.left - 16.dp).value, (board.right - board.left).value, 1f)
+            compose.onNodeWithContentDescription("More options").performClick()
+            for (label in labels) compose.onAllNodes(hasText(label) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+            for (label in listOf("Theme", "About")) assertReachableAction(label)
+        } finally { shell("wm size reset") }
+    }
+
     @Test fun boardItselfIsCenteredWithControlsInMeasuredRegionsOnTallAndSmallPhones() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val density = compose.activity.resources.displayMetrics.density
@@ -868,7 +954,11 @@ class OfflineAppTest {
                 compose.waitForIdle()
                 mainNode("Training").performClick()
                 assertWiderDialogFits("Training tools")
-                assertEqualButtonPair("Suggest move", "Reset to last good move")
+                assertFullWidthDialogAction("Suggest move", "Training tools")
+                assertFullWidthDialogAction("Reset to last good move", "Training tools")
+                val suggest = dialogNode("Suggest move").getUnclippedBoundsInRoot()
+                val reset = dialogNode("Reset to last good move").getUnclippedBoundsInRoot()
+                assertTrue("Training actions must use separate rows", reset.top >= suggest.bottom + 11.dp)
                 assertFullWidthDialogAction("Suggestion settings", "Training tools")
                 assertFullWidthDialogAction("How reset works", "Training tools")
                 dialogNode("Suggestion settings").performScrollTo().performClick()
@@ -990,6 +1080,47 @@ class OfflineAppTest {
         }
     }
 
+    @Test fun licensesAreReadableOfflineAndReturnToAboutWithoutChangingTheGame() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle {
+            vm.newGame(false, true, EngineSettings())
+            vm.tap(Square.E2)
+            vm.tap(Square.E4)
+        }
+        val original = vm.state
+        mainNode("About").performClick()
+        dialogNode("Read licenses").performScrollTo().performClick()
+        assertWiderDialogFits("Licenses")
+        compose.onNodeWithContentDescription("Close About Midnight Chess").assertDoesNotExist()
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithContentDescription("Close Licenses").fetchSemanticsNodes().isNotEmpty()
+        }
+        val context = compose.activity
+        for (file in listOf("NOTICE.txt", "STOCKFISH-GPL-3.0.txt", "CHESSLIB-APACHE-2.0.txt")) {
+            val text = context.assets.open(file).bufferedReader().use { it.readText() }
+            compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Close About Midnight Chess").assertIsDisplayed()
+        dialogNode("Read licenses").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed()
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithContentDescription("Close About Midnight Chess").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Close Licenses").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close About Midnight Chess").performClick()
+        compose.onNodeWithTag("chessboard").assertIsDisplayed()
+        compose.runOnIdle {
+            val restored = ViewModelProvider(compose.activity)[ChessViewModel::class.java]
+            assertEquals(original, restored.state)
+        }
+    }
+
     @Test fun difficultySliderUsesNativeSkillAndAdvancedEloIsExplicitlyOptIn() {
         lateinit var vm: ChessViewModel
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
@@ -1042,14 +1173,15 @@ class OfflineAppTest {
             compose.waitForIdle()
             mainNode("About").performClick()
             dialogNode("Read licenses").performScrollTo().performClick()
-            val dialog = compose.onNodeWithTag("dialog-About Midnight Chess").getUnclippedBoundsInRoot()
+            val dialog = compose.onNodeWithTag("dialog-Licenses").getUnclippedBoundsInRoot()
             assertTrue("Long dialogs must be allowed past the former 650dp height cap",
                 dialog.bottom - dialog.top > 650.dp)
-            assertWiderDialogFits("About Midnight Chess")
-            val close = compose.onNodeWithContentDescription("Close About Midnight Chess")
+            assertWiderDialogFits("Licenses")
+            val close = compose.onNodeWithContentDescription("Close Licenses")
                 .assertIsDisplayed().getUnclippedBoundsInRoot()
             assertTrue(close.top >= dialog.top && close.bottom <= dialog.bottom)
-            compose.onNodeWithTag("dialog-body-About Midnight Chess").performTouchInput { swipeUp() }
+            compose.onNodeWithTag("dialog-body-Licenses").performTouchInput { swipeUp() }
+            compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed().performClick()
             compose.onNodeWithContentDescription("Close About Midnight Chess").assertIsDisplayed().performClick()
         } finally { shell("wm size reset") }
     }

@@ -184,6 +184,14 @@ class UITourTest {
     private fun move(from: String, to: String) { tap(from); tap(to); hold() }
 
     @Test fun recordedTour() {
+        if (InstrumentationRegistry.getArguments().getString("tourOrientation") == "landscape") {
+            compose.activityRule.scenario.onActivity {
+                it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            compose.waitUntil(10000) {
+                compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            }
+        }
         runBlocking { Stockfish(instrumentation.targetContext).prepare() }
         when (chapter) {
             "01-play" -> play()
@@ -397,9 +405,11 @@ class UITourTest {
             checkpoint("policy", "Offline privacy policy, public URL and contact")
             close("Privacy policy")
             dialog("Read licenses").performScrollTo().performClick()
-            compose.onNodeWithTag("dialog-body-About Midnight Chess").performTouchInput { swipeUp() }
+            compose.onNodeWithContentDescription("Close Licenses").assertIsDisplayed()
+            compose.onNodeWithTag("dialog-body-Licenses").performTouchInput { swipeUp() }
             checkpoint("licenses", "Bundled corresponding-source and license notices")
             hold()
+            close("Licenses")
             close("About Midnight Chess")
         }
         stage("restore-save", "Restore the actual saved game, theme, and board orientation") {

@@ -84,6 +84,8 @@ The same renderer covers the board, captures, moving pieces and promotion icons.
   text retains readable light and muted colors.
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
+  Training's Suggest move and Reset to last good move each use a full-width
+  row, retaining readable labels and the existing confirmation flow.
   Roomy layouts show all six actions directly: **Undo | Suggest | New** above
   **Flip | History | Training**. Layouts try six actions with the legend,
   six without it, then denser branding/captures and six actions before using
@@ -97,6 +99,11 @@ The same renderer covers the board, captures, moving pieces and promotion icons.
   overflow contains only Theme and About. Move history contains
   the move list and PGN export, not the board legend. When measured labels cannot fit on one line, the bar
   wraps into Undo/Suggest above New/⋮ instead of shrinking the board or text.
+  Exceptionally narrow windows whose three-column labels cannot fit may instead
+  show all six actions in three two-column rows, but only when measured labels
+  and the entire control stack fit. Normal portrait/landscape grids retain
+  priority; extra height alone never selects two columns. This grid keeps
+  Theme/About in a header overflow menu without duplicating game actions.
   The mode depends on window dimensions and font scale, not current captures.
   On exceptionally short windows or large fonts, content scrolls rather than
   shrinking the portrait board or user text.
@@ -202,6 +209,12 @@ or runtime. Initial dependency and SDK installation still needs internet access.
 Model provenance and the source release checksum are recorded in `licenses/NOTICE.txt`.
 
 GitHub Actions runs JVM tests, lint, both ABI builds, and emulator tests.
+Native layout tests exercise the measured candidate height boundaries and an
+exceptionally narrow 196x800dp window. A separate 360x800dp check at 200% system
+text size requires every action and Theme/About to remain reachable and
+unclipped. It dismisses the Theme/About popup and checks that all six game
+actions are displayed before capturing the main screen. The existing eight
+visual profiles remain unchanged.
 The build artifact contains a debug-signed APK for device testing, an **unsigned**
 release AAB, and reports. The debug APK is not a production Play Store release.
 No production signing credentials are present in this repository.
@@ -375,7 +388,10 @@ rules-library source are pinned git submodules:
 - Chesslib 1.3.7 (`2e9b4e1a71a84d4fe147e762cf39c82a8cd4c251`), Apache 2.0.
 
 `licenses/NOTICE.txt` records provenance. Build preparation bundles their license
-texts; the app exposes them under About. JNI/CMake integration and all app code
+texts; **About → Read licenses** opens a separate scrollable Licenses dialog,
+like Privacy policy. Its close button and Android Back return to About without
+changing the game. The bundled notices and license texts remain available offline
+and selectable. JNI/CMake integration and all app code
 are here. When distributing binaries, supply the matching complete corresponding
 source (including submodules, build files and engine network) under the applicable
 licenses, not only an unrelated latest source branch. Preserve notices.
