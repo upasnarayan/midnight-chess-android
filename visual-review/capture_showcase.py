@@ -1,5 +1,6 @@
 """Record real Android animations and milestone screenshots on a disposable emulator."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -8,6 +9,12 @@ PACKAGE = "io.github.upasnarayan.midnightchess"
 OUT = Path("showcase-evidence")
 STAGES = ["01-computer", "02-move", "03-suggest", "04-undo", "05-flip",
           "06-checkmate", "07-reset", "08-new-settings", "09-suggestion-settings", "10-themes"]
+requested = os.environ.get("SHOWCASE_STAGES", "")
+if requested:
+    selected = requested.split(",")
+    if any(stage not in STAGES for stage in selected) or len(set(selected)) != len(selected):
+        raise ValueError("Unknown or duplicate showcase stage")
+    STAGES = selected
 
 
 def adb(*args):
@@ -51,6 +58,9 @@ for stage in STAGES:
     for extension in ("png", "json"):
         adb("pull", f"/sdcard/Download/midnight-showcase/{stage}.{extension}",
             str(OUT / f"{stage}.{extension}"))
+    if stage in ("08-new-settings", "09-suggestion-settings"):
+        adb("pull", f"/sdcard/Download/midnight-showcase/{stage}-settings.png",
+            str(OUT / f"{stage}-settings.png"))
     report = json.loads((OUT / f"{stage}.json").read_text())
     report["recordingStartedMs"] = started
     manifest.append(report)

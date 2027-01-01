@@ -2,6 +2,7 @@ package io.github.upasnarayan.midnightchess
 
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -33,6 +34,25 @@ class ShowcaseCaptureTest {
     }
     private fun dialog(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
     private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))
+    private fun dismissKeyboard() {
+        compose.activityRule.scenario.onActivity { activity ->
+            val target = activity.currentFocus ?: activity.window.decorView
+            activity.getSystemService(InputMethodManager::class.java)
+                .hideSoftInputFromWindow(target.windowToken, 0)
+            target.clearFocus()
+        }
+        hold(.7)
+    }
+
+    private fun captureScreenshot(name: String) {
+        val output = File("/sdcard/Download/midnight-showcase")
+        check(output.isDirectory || output.mkdirs())
+        val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+        File(output, "$name.png").outputStream().use {
+            check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+        screenshot.recycle()
+    }
     private fun move(from: String, to: String) {
         compose.onNode(hasContentDescription("$from,", substring = true)).performClick()
         hold(.5)
@@ -47,6 +67,7 @@ class ShowcaseCaptureTest {
             "01-computer", "02-move", "08-new-settings" -> emptyList()
             "06-checkmate" -> listOf("e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6")
             "07-reset" -> listOf("f2f3", "e7e5", "g2g4", "d8h4")
+            "05-flip" -> opening.dropLast(1)
             else -> opening
         }
         compose.activityRule.scenario.onActivity { activity ->
@@ -108,6 +129,10 @@ class ShowcaseCaptureTest {
                 hold(.7)
                 dialog("Advanced").performScrollTo().performClick()
                 field("Search time (100 to 5000 ms)").performScrollTo().performTextReplacement("800")
+                dismissKeyboard()
+                captureScreenshot("$stage-settings")
+                dialog("Start game").performScrollTo().performClick()
+                assertEquals(800, vm.state.engine.time)
             }
             "09-suggestion-settings" -> {
                 action("Training")
@@ -116,6 +141,11 @@ class ShowcaseCaptureTest {
                 dialog("Advanced").performScrollTo().performClick()
                 field("Search time (100 to 5000 ms)").performScrollTo().performTextReplacement("600")
                 field("Depth limit (1 to 64 plies)").performScrollTo().performTextReplacement("12")
+                dismissKeyboard()
+                captureScreenshot("$stage-settings")
+                dialog("Apply settings").performScrollTo().performClick()
+                compose.onNodeWithContentDescription("Close Training tools").performClick()
+                assertEquals(HintSettings(600, 12), vm.state.hints)
             }
             "10-themes" -> {
                 action("Theme")
@@ -132,11 +162,7 @@ class ShowcaseCaptureTest {
         val output = File("/sdcard/Download/midnight-showcase")
         check(output.isDirectory || output.mkdirs())
         val screenshotTime = SystemClock.elapsedRealtime()
-        val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
-        File(output, "$stage.png").outputStream().use {
-            check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
-        }
-        screenshot.recycle()
+        captureScreenshot(stage)
         val elapsed = SystemClock.elapsedRealtime() - start
         hold(((9000 - elapsed).coerceAtLeast(1000)) / 1000.0)
         File(output, "$stage.json").writeText(JSONObject()

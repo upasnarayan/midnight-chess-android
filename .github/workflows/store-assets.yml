@@ -6,6 +6,10 @@ on:
         description: Immutable released app tag to record
         required: true
         default: v0.1.0-alpha.16
+      stages:
+        description: Optional comma-separated milestone IDs for targeted reshoots
+        required: false
+        default: ''
 permissions:
   contents: read
 env:
@@ -42,6 +46,8 @@ jobs:
       - name: Inject isolated showcase harness
         run: cp capture-tools/visual-review/ShowcaseCaptureTest.kt app-source/app/src/androidTest/java/io/github/upasnarayan/midnightchess/
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOWCASE_STAGES: ${{ inputs.stages }}
         with:
           api-level: 35
           arch: x86_64
