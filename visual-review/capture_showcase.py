@@ -8,7 +8,7 @@ import time
 PACKAGE = "io.github.upasnarayan.midnightchess"
 OUT = Path("showcase-evidence")
 STAGES = ["01-computer", "02-move", "03-suggest", "04-undo", "05-flip", "05b-local",
-          "06-checkmate", "07-reset", "08-new-settings", "09-suggestion-settings", "10-themes"]
+          "06-checkmate", "06b-history", "07-reset", "08-new-settings", "09-suggestion-settings", "10-themes"]
 requested = os.environ.get("SHOWCASE_STAGES", "")
 if requested:
     selected = requested.split(",")

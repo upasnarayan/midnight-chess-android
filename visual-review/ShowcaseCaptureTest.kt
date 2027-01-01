@@ -67,8 +67,16 @@ class ShowcaseCaptureTest {
     }
     private fun click(node: SemanticsNodeInteraction, label: String) {
         val center = node.fetchSemanticsNode().boundsInWindow.center
+        val origin = IntArray(2)
+        instrumentation.runOnMainSync {
+            val focused = WindowInspector.getGlobalWindowViews().filter { it.hasWindowFocus() }
+            check(focused.size == 1) { "Cannot uniquely identify the clicked window" }
+            focused.single().getLocationOnScreen(origin)
+        }
         clicks.put(JSONObject().put("timeMs", SystemClock.elapsedRealtime())
-            .put("x", center.x).put("y", center.y).put("label", label))
+            .put("x", center.x + origin[0]).put("y", center.y + origin[1]).put("label", label)
+            .put("windowLocalY", center.y).put("windowOriginY", origin[1])
+            .put("coordinateSpace", "screen"))
         node.performTouchInput { click() }
         hold(.65)
     }
@@ -114,13 +122,14 @@ class ShowcaseCaptureTest {
         val moves = when (stage) {
             "01-computer", "02-move", "08-new-settings", "05b-local" -> emptyList()
             "06-checkmate" -> listOf("e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6")
+            "06b-history" -> listOf("e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7")
             "07-reset" -> listOf("f2f3", "e7e5", "g2g4", "d8h4")
             "05-flip" -> opening.take(2)
             else -> opening
         }
         compose.activityRule.scenario.onActivity { activity ->
             vm = ChessViewModel(activity.application) {
-                SavedState(computer = stage != "06-checkmate", humanWhite = true, moves = moves,
+                SavedState(computer = stage !in listOf("06-checkmate", "06b-history"), humanWhite = true, moves = moves,
                     engine = EngineSettings(skill = 7, time = 600), hints = HintSettings(300, 8))
             }
             WindowInsetsControllerCompat(activity.window, activity.window.decorView)
@@ -174,6 +183,12 @@ class ShowcaseCaptureTest {
             "06-checkmate" -> {
                 move("h5", "f7")
                 assertTrue(vm.board.isMated)
+            }
+            "06b-history" -> {
+                action("History")
+                compose.onNodeWithText("Move history").assertIsDisplayed()
+                hold(1.0)
+                assertEquals(moves, vm.state.moves)
             }
             "07-reset" -> {
                 action("Training")
