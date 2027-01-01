@@ -56,6 +56,48 @@ class OfflineAppTest {
         assertTrue(replay(emptyList()).legalMoves().any { it.uci() == limited.move })
     }
 
+    @Test fun promotionIconGridOffersAllFourPiecesForBothColors() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        val opening = listOf("a2a4", "h7h5", "a4a5", "h5h4", "a5a6", "h4h3", "a6b7", "h3g2")
+        for (black in listOf(false, true)) for (choice in listOf("Queen", "Rook", "Bishop", "Knight")) {
+            val moves = opening + if (black) listOf("b7a8q") else emptyList()
+            compose.runOnIdle {
+                vm.newGame(false, true, EngineSettings())
+                for (move in moves) {
+                    vm.tap(Square.valueOf(move.take(2).uppercase()))
+                    vm.tap(Square.valueOf(move.substring(2, 4).uppercase()))
+                    if (move.length == 5) vm.promote(vm.promotion.single {
+                        it.promotion.pieceType == com.github.bhlangonijr.chesslib.PieceType.QUEEN
+                    })
+                }
+                vm.tap(if (black) Square.G2 else Square.B7)
+                vm.tap(if (black) Square.H1 else Square.A8)
+            }
+            val bounds = listOf("Queen", "Rook", "Bishop", "Knight").map {
+                compose.onNodeWithContentDescription(it).assertIsDisplayed().getUnclippedBoundsInRoot()
+            }
+            for (button in bounds) {
+                assertTrue(button.right - button.left >= 48.dp && button.bottom - button.top >= 48.dp)
+            }
+            assertEquals(bounds[0].top.value, bounds[1].top.value, 1f)
+            assertEquals(bounds[2].top.value, bounds[3].top.value, 1f)
+            assertTrue(bounds[0].right < bounds[1].left && bounds[2].right < bounds[3].left)
+            assertTrue(bounds[0].bottom <= bounds[2].top && bounds[1].bottom <= bounds[3].top)
+            compose.onNodeWithContentDescription("Close Promote pawn").performClick()
+            assertEquals(moves, vm.state.moves)
+            compose.runOnIdle {
+                vm.tap(if (black) Square.G2 else Square.B7)
+                vm.tap(if (black) Square.H1 else Square.A8)
+            }
+            compose.onNodeWithContentDescription(choice).performClick()
+            val promoted = vm.board.getPiece(if (black) Square.H1 else Square.A8)
+            assertEquals(choice.uppercase(), promoted.pieceType.name)
+            assertEquals(black, promoted.pieceSide == com.github.bhlangonijr.chesslib.Side.BLACK)
+        }
+    }
+
     @Test fun localGameAndDialogCloseAreNativeAndPlayable() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         mainNode("New game").assertIsDisplayed().performClick()
@@ -174,7 +216,8 @@ class OfflineAppTest {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val screen = compose.onNodeWithTag("game-screen").getUnclippedBoundsInRoot()
         val full = compose.onAllNodesWithTag("board-legend").fetchSemanticsNodes().isNotEmpty()
-        val labels = listOf("Undo", "Suggest", "New") +
+        val condensed = compose.onAllNodes(hasText("Flip") and !hasAnyAncestor(isPopup())).fetchSemanticsNodes().isEmpty()
+        val labels = listOf("Undo", "Suggest", "New") + (if (condensed) emptyList() else listOf("Flip", "History", "Training")) +
             if (compose.onAllNodesWithText("midnightchess.").fetchSemanticsNodes().isNotEmpty())
                 listOf("midnightchess.") else emptyList()
         for (label in labels) {
@@ -261,7 +304,7 @@ class OfflineAppTest {
                 if (full)
                     assertEquals("Top and bottom padding must stay balanced", topPadding.value, bottomPadding.value, 1f)
                 assertTrue("Padding must stay within the screen-relative limit",
-                    topPadding >= 4.dp - 1.dp && topPadding <= padding + 1.dp)
+                    topPadding >= 0.dp && topPadding <= padding + 1.dp)
                 val legendHeight = if (full) {
                     val bounds = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
                     bounds.bottom - bounds.top
@@ -275,12 +318,39 @@ class OfflineAppTest {
         } else {
             val controls = compose.onNodeWithTag("left-controls").getUnclippedBoundsInRoot()
             assertTrue("Landscape controls must be left of the board", controls.right <= board.left)
+            assertEquals("Landscape rail must not leave an unused outer gutter", (screen.left + 8.dp).value, controls.left.value, 1f)
+            assertEquals("Board must use the right edge", (screen.right - 8.dp).value, board.right.value, 1f)
+            val largestSide = minOf(screen.right - screen.left - 224.dp, screen.bottom - screen.top - 16.dp)
+            assertEquals("Controls cannot reduce the maximum board", largestSide.value, width.value, 1f)
+            val gap = 8.dp + minOf(16.dp, (screen.right - screen.left - width - 224.dp).coerceAtLeast(0.dp))
+            assertEquals("Use spare width for a deliberate board gap", gap.value, (board.left - controls.right).value, 1f)
+            val names = listOf("white", "black").map {
+                compose.onNodeWithTag("player-name-$it").getUnclippedBoundsInRoot()
+            }.sortedBy { it.top.value }
+            assertEquals("Upper player name must align with the board top", board.top.value, names.first().top.value, 1f)
+            assertEquals("Lower player name must align with the board bottom", board.bottom.value, names.last().bottom.value, 1f)
         }
-        val more = compose.onNodeWithContentDescription("More options").assertIsDisplayed().getUnclippedBoundsInRoot()
-        val new = compose.onNodeWithText("New").getUnclippedBoundsInRoot()
-        assertTrue("More options follows New", more.left >= new.right - 1.dp)
-        assertEquals("More options stays alongside New", ((more.top + more.bottom) / 2).value,
-            ((new.top + new.bottom) / 2).value, 1f)
+        if (compose.onAllNodesWithContentDescription("More options").fetchSemanticsNodes().isNotEmpty()) {
+            val more = compose.onNodeWithContentDescription("More options").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val new = compose.onNodeWithText("New").getUnclippedBoundsInRoot()
+            assertTrue("More options follows New", more.left >= new.right - 1.dp)
+            assertEquals("More options stays alongside New", ((more.top + more.bottom) / 2).value,
+                ((new.top + new.bottom) / 2).value, 1f)
+        }
+        val portrait = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        val roomy = listOf(360 to 800, 411 to 845, 411 to 891, 600 to 960, 800 to 1280, 960 to 600, 1280 to 800)
+            .any { (width, height) -> kotlin.math.abs(config.screenWidthDp - width) <= 2 &&
+                kotlin.math.abs(config.screenHeightDp - height) <= 2 }
+        if (config.fontScale <= 1.01f && roomy) {
+            assertFalse("Roomy phones and tablets must show all six buttons directly", condensed)
+        }
+        // Rotation can move navigation to the right, leaving a narrower rail at the same logical size.
+        val wideLandscapeRail = !portrait &&
+            compose.onNodeWithTag("left-controls").getUnclippedBoundsInRoot().let { it.right - it.left >= 280.dp }
+        if (portrait && config.screenWidthDp == 360 && config.screenHeightDp == 640 && config.fontScale <= 1.01f ||
+            wideLandscapeRail && config.screenWidthDp == 568 && config.screenHeightDp == 320 && config.fontScale <= 1.31f) {
+            assertFalse("Measured dense layouts must retain all six buttons", condensed)
+        }
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
     }
@@ -317,25 +387,37 @@ class OfflineAppTest {
 
     @Test fun compactBarKeepsTouchTargetsAndSecondaryActionsAccessible() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
-        for (label in listOf("Undo", "Suggest", "New")) {
-            val bounds = compose.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot()
-            assertTrue("$label needs a readable 40dp visual surface", bounds.bottom - bounds.top >= 40.dp)
-        }
-        val group = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
-        assertTrue("The compact bar must retain 48dp touch regions", group.bottom - group.top >= 48.dp)
-        val screen = compose.onNodeWithTag("game-screen").fetchSemanticsNode().boundsInRoot
-        val options = compose.onNodeWithText("New").fetchSemanticsNode().boundsInRoot
-        val density = compose.activity.resources.displayMetrics.density
-        compose.onNodeWithTag("game-screen").performTouchInput {
-            click(Offset(options.center.x - screen.left, options.top - screen.top - 2 * density))
-        }
-        compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
-        compose.onNodeWithContentDescription("More options").performClick()
-        for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training", "Theme", "About")) {
-            compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).performScrollTo().assertIsDisplayed()
-        }
-        compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Close Color theme").performClick()
+        val originalDensity = compose.activity.resources.displayMetrics.density
+        try {
+            shell("wm size ${(320 * originalDensity).toInt()}x${(568 * originalDensity).toInt()}")
+            compose.waitUntil(10000) { compose.activity.resources.configuration.screenWidthDp <= 330 }
+            for (label in listOf("Undo", "Suggest", "New")) {
+                val bounds = compose.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot()
+                assertTrue("$label needs a readable 36dp visual surface", bounds.bottom - bounds.top >= 36.dp)
+            }
+            val surfaces = listOf("Undo", "Suggest", "New").map {
+                compose.onNodeWithTag("action-$it").getUnclippedBoundsInRoot()
+            }
+            for ((left, right) in surfaces.zipWithNext())
+                assertTrue("Visible button surfaces need at least 8dp separation", right.left - left.right >= 7.dp)
+            val group = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
+            assertTrue("The compact bar must retain 48dp touch regions", group.bottom - group.top >= 48.dp)
+            val screen = compose.onNodeWithTag("game-screen").fetchSemanticsNode().boundsInRoot
+            val options = compose.onNodeWithText("New").fetchSemanticsNode().boundsInRoot
+            val density = compose.activity.resources.displayMetrics.density
+            compose.onNodeWithTag("game-screen").performTouchInput {
+                click(Offset(options.center.x - screen.left, options.top - screen.top - 2 * density))
+            }
+            compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription("More options").performClick()
+            for (label in listOf("Undo", "Suggest", "New"))
+                compose.onAllNodes(hasText(label) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+            for (label in listOf("Flip", "History", "Training", "Theme", "About")) {
+                compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).performScrollTo().assertIsDisplayed()
+            }
+            compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Close Color theme").performClick()
+        } finally { shell("wm size reset") }
     }
 
     @Test fun nearSquareWindowKeepsPrimaryActionsPinnedWhileTheBoardScrolls() {
@@ -400,8 +482,11 @@ class OfflineAppTest {
         fun capturePlayerRows(filename: String, menu: Boolean = false) {
             saveFrame(filename)
             if (menu) {
+                val secondaryVisible = compose.onAllNodesWithText("Flip").fetchSemanticsNodes().isNotEmpty()
                 compose.onNodeWithContentDescription("More options").performClick()
-                for (label in listOf("Undo", "Suggest", "New", "Flip", "History", "Training"))
+                for (label in listOf("Undo", "Suggest", "New"))
+                    compose.onAllNodes(hasText(label) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+                for (label in if (secondaryVisible) listOf("Theme", "About") else listOf("Flip", "History", "Training"))
                     compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).assertIsDisplayed()
                 saveFrame(filename.removeSuffix(".png") + "-menu.png")
                 compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
@@ -421,13 +506,7 @@ class OfflineAppTest {
                 }
                 compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
                 compose.onNodeWithContentDescription("Black captured: White pawn").assertIsDisplayed()
-                if (width >= 480 && width > height) {
-                    val region = compose.onNodeWithTag("fitted-board-region").getUnclippedBoundsInRoot()
-                    val actual = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
-                    assertEquals("Wide-layout captures must not reduce the largest fitting board",
-                        minOf((region.right - region.left).value, (region.bottom - region.top).value),
-                        (actual.right - actual.left).value, 1f)
-                } else assertMainControlsFit()
+                assertMainControlsFit()
                 capturePlayerRows("captured-pieces-${width}x$height.png", menu = width == 320 || width == 568)
             }
         } finally { shell("wm size reset") }
@@ -521,6 +600,8 @@ class OfflineAppTest {
             compose.onNodeWithContentDescription("Close Training tools").performClick()
             mainNode("History").performClick()
             compose.onNodeWithText("Move history").assertIsDisplayed()
+            compose.onAllNodes(hasTestTag("board-legend") and hasAnyAncestor(isDialog())).assertCountEquals(0)
+            compose.onNodeWithText("Share PGN").assertIsDisplayed()
             compose.onNodeWithContentDescription("Close Move history").performClick()
             assertMainControlsFit()
             shell("settings put system font_scale 1.3")

@@ -21,7 +21,7 @@ class ReleaseGuardTest(unittest.TestCase):
             f"repos/{REPO}/collaborators/owner/permission": {"permission": "admin"},
             f"repos/{REPO}/pulls/2/reviews?per_page=100": [],
             f"repos/{REPO}/issues/2/comments?per_page=100": [{
-                "body": f"GIFs approved: {HEAD}", "user": {"login": "owner", "type": "User"},
+                "body": f"Screenshots approved: {HEAD}", "user": {"login": "owner", "type": "User"},
                 "created_at": "2026-01-02T00:00:00Z"}],
         }
 
@@ -54,11 +54,11 @@ class ReleaseGuardTest(unittest.TestCase):
     def test_stale_or_unauthorized_approval_is_rejected(self):
         comment = self.responses[f"repos/{REPO}/issues/2/comments?per_page=100"][0]
         comment["created_at"] = "2025-12-31T00:00:00Z"
-        with self.assertRaisesRegex(RuntimeError, "GIF approval"):
+        with self.assertRaisesRegex(RuntimeError, "Screenshot approval"):
             self.check()
         comment["created_at"] = "2026-01-02T00:00:00Z"
         self.responses[f"repos/{REPO}/collaborators/owner/permission"] = {"permission": "read"}
-        with self.assertRaisesRegex(RuntimeError, "GIF approval"):
+        with self.assertRaisesRegex(RuntimeError, "Screenshot approval"):
             self.check()
 
 
