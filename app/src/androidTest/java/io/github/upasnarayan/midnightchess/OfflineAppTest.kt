@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.geometry.Offset
@@ -19,11 +21,26 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import com.github.bhlangonijr.chesslib.Square
 import java.io.File
-import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class OfflineAppTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun mainNode(label: String): SemanticsNodeInteraction {
+        val short = when (label) {
+            "New game" -> "New"
+            "Flip board" -> "Flip"
+            "Undo move" -> "Undo"
+            "Suggest move" -> "Suggest"
+            else -> label
+        }
+        if (compose.onAllNodesWithText(short).fetchSemanticsNodes().isNotEmpty())
+            return compose.onNodeWithText(short)
+        if (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty())
+            return compose.onNodeWithText(label)
+        compose.onNodeWithContentDescription("More options").performClick()
+        return compose.onNode(hasText(short) and hasAnyAncestor(isPopup())).performScrollTo()
+    }
 
     @Test fun nativeStockfishWorksWithBundledAssets() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -39,15 +56,57 @@ class OfflineAppTest {
         assertTrue(replay(emptyList()).legalMoves().any { it.uci() == limited.move })
     }
 
+    @Test fun promotionIconGridOffersAllFourPiecesForBothColors() {
+        lateinit var vm: ChessViewModel
+        compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
+        compose.waitUntil(10000) { vm.loaded }
+        val opening = listOf("a2a4", "h7h5", "a4a5", "h5h4", "a5a6", "h4h3", "a6b7", "h3g2")
+        for (black in listOf(false, true)) for (choice in listOf("Queen", "Rook", "Bishop", "Knight")) {
+            val moves = opening + if (black) listOf("b7a8q") else emptyList()
+            compose.runOnIdle {
+                vm.newGame(false, true, EngineSettings())
+                for (move in moves) {
+                    vm.tap(Square.valueOf(move.take(2).uppercase()))
+                    vm.tap(Square.valueOf(move.substring(2, 4).uppercase()))
+                    if (move.length == 5) vm.promote(vm.promotion.single {
+                        it.promotion.pieceType == com.github.bhlangonijr.chesslib.PieceType.QUEEN
+                    })
+                }
+                vm.tap(if (black) Square.G2 else Square.B7)
+                vm.tap(if (black) Square.H1 else Square.A8)
+            }
+            val bounds = listOf("Queen", "Rook", "Bishop", "Knight").map {
+                compose.onNodeWithContentDescription(it).assertIsDisplayed().getUnclippedBoundsInRoot()
+            }
+            for (button in bounds) {
+                assertTrue(button.right - button.left >= 48.dp && button.bottom - button.top >= 48.dp)
+            }
+            assertEquals(bounds[0].top.value, bounds[1].top.value, 1f)
+            assertEquals(bounds[2].top.value, bounds[3].top.value, 1f)
+            assertTrue(bounds[0].right < bounds[1].left && bounds[2].right < bounds[3].left)
+            assertTrue(bounds[0].bottom <= bounds[2].top && bounds[1].bottom <= bounds[3].top)
+            compose.onNodeWithContentDescription("Close Promote pawn").performClick()
+            assertEquals(moves, vm.state.moves)
+            compose.runOnIdle {
+                vm.tap(if (black) Square.G2 else Square.B7)
+                vm.tap(if (black) Square.H1 else Square.A8)
+            }
+            compose.onNodeWithContentDescription(choice).performClick()
+            val promoted = vm.board.getPiece(if (black) Square.H1 else Square.A8)
+            assertEquals(choice.uppercase(), promoted.pieceType.name)
+            assertEquals(black, promoted.pieceSide == com.github.bhlangonijr.chesslib.Side.BLACK)
+        }
+    }
+
     @Test fun localGameAndDialogCloseAreNativeAndPlayable() {
-        compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("New game").assertIsDisplayed().performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
+        mainNode("New game").assertIsDisplayed().performClick()
         compose.onNodeWithText("Local", useUnmergedTree = true).performClick()
         compose.onNodeWithText("Start game").performScrollTo().performClick()
         compose.onNodeWithContentDescription("e2, White pawn").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("e4, empty, legal destination").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("e4, White pawn", substring = true).assertExists()
-        compose.onNodeWithText("New game").assertIsDisplayed().performClick()
+        mainNode("New game").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Close Start a new game").performClick()
         compose.onNodeWithContentDescription("e4, White pawn", substring = true).assertExists()
         compose.activityRule.scenario.recreate()
@@ -156,7 +215,11 @@ class OfflineAppTest {
     private fun assertMainControlsFit() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val screen = compose.onNodeWithTag("game-screen").getUnclippedBoundsInRoot()
-        val labels = listOf("midnightchess.", "New game", "Training", "History", "Suggest move", "Undo move", "Flip board", "Theme", "About")
+        val full = compose.onAllNodesWithTag("board-legend").fetchSemanticsNodes().isNotEmpty()
+        val condensed = compose.onAllNodes(hasText("Flip") and !hasAnyAncestor(isPopup())).fetchSemanticsNodes().isEmpty()
+        val labels = listOf("Undo", "Suggest", "New") + (if (condensed) emptyList() else listOf("Flip", "History", "Training")) +
+            if (compose.onAllNodesWithText("midnightchess.").fetchSemanticsNodes().isNotEmpty())
+                listOf("midnightchess.") else emptyList()
         for (label in labels) {
             val node = compose.onNodeWithText(label).assertIsDisplayed()
             val bounds = node.getUnclippedBoundsInRoot()
@@ -180,62 +243,113 @@ class OfflineAppTest {
             assertTrue("Control '$label' text is clipped: ${layouts.map {
                 "size=${it.size}, paragraph=${it.multiParagraph.width}x${it.multiParagraph.height}, lines=${it.lineCount}"
             }}, visible=${widthPx}x$heightPx", complete)
+            if (label in listOf("Undo", "Suggest", "New")) {
+                assertTrue("Short action '$label' must not split across lines: ${layouts.map { it.size to it.layoutInput.style.fontSize }}",
+                    layouts.all { it.lineCount == 1 })
+            }
         }
         val board = compose.onNodeWithTag("chessboard").assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue("Board exceeds screen", board.left >= screen.left - 1.dp && board.top >= screen.top - 1.dp &&
-            board.right <= screen.right + 1.dp && board.bottom <= screen.bottom + 1.dp)
+        assertTrue("Board exceeds horizontal screen bounds", board.left >= screen.left - 1.dp &&
+            board.right <= screen.right + 1.dp)
         val width = board.right - board.left
         val height = board.bottom - board.top
         assertTrue("Board must stay square", kotlin.math.abs(width.value - height.value) <= .75f)
         val config = compose.activity.resources.configuration
+        val status = compose.onNodeWithTag("game-status")
+        val fullStatus = status.getUnclippedBoundsInRoot()
+        val density = compose.activity.resources.displayMetrics.density
+        assertEquals("Status must be fully readable, not just a visible sliver",
+            (fullStatus.bottom - fullStatus.top).value * density,
+            status.fetchSemanticsNode().boundsInRoot.height, density)
         if (config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
-            val content = compose.onNodeWithTag("portrait-content").getUnclippedBoundsInRoot()
-            val header = compose.onNodeWithTag("game-header").getUnclippedBoundsInRoot()
-            val actionGroup = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
             val opponent = compose.onNodeWithTag("opponent-label").getUnclippedBoundsInRoot()
             val player = compose.onNodeWithTag("player-label").getUnclippedBoundsInRoot()
+            assertEquals("Portrait board must fill the available width",
+                (screen.right - screen.left - 16.dp).value, width.value, 1f)
+            for (strip in listOf(opponent, player)) {
+                assertEquals(board.left.value, strip.left.value, 1f)
+                assertEquals(board.right.value, strip.right.value, 1f)
+            }
+            assertTrue(opponent.bottom <= board.top && board.bottom <= player.top)
+            if (config.screenWidthDp <= 330 && config.fontScale <= 1.31f) {
+                for (color in listOf("white", "black")) {
+                    if (compose.onAllNodesWithTag("captured-$color").fetchSemanticsNodes().isNotEmpty()) {
+                        val captures = compose.onNodeWithTag("captured-$color")
+                        val fullCaptures = captures.getUnclippedBoundsInRoot()
+                        val density = compose.activity.resources.displayMetrics.density
+                        assertEquals("Capture icons must be fully visible without scrolling",
+                            (fullCaptures.bottom - fullCaptures.top).value * density,
+                            captures.fetchSemanticsNode().boundsInRoot.height, density)
+                    }
+                }
+            }
+            val header = compose.onNodeWithTag("game-header").getUnclippedBoundsInRoot()
             val turn = compose.onNodeWithTag("game-status").getUnclippedBoundsInRoot()
-            val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
-            val pixelDensity = compose.activity.resources.displayMetrics.density
-            val paddingPixels = ((content.bottom - content.top).value * pixelDensity * .03f).roundToInt()
-                .coerceIn((8 * pixelDensity).roundToInt(), (32 * pixelDensity).roundToInt())
-            val padding = (paddingPixels / pixelDensity).dp
-            val legendGap = ((paddingPixels / 2).coerceIn((8 * pixelDensity).roundToInt(),
-                (12 * pixelDensity).roundToInt()) / pixelDensity).dp
-            val boardCenter = (board.top + board.bottom) / 2
-            val screenCenter = (screen.top + screen.bottom) / 2
-            assertTrue("Center the actual chessboard, not the combined group: board=$boardCenter screen=$screenCenter",
-                kotlin.math.abs((boardCenter - screenCenter).value) <= 1f)
-            for ((label, actual) in listOf(
-                "header" to (header.top - content.top), "opponent" to (board.top - opponent.bottom),
-                "player" to (player.top - board.bottom), "actions" to (content.bottom - actionGroup.bottom)
-            )) assertTrue("$label must use screen-relative padding A: actual=$actual expected=$padding",
-                kotlin.math.abs((actual - padding).value) <= 1f)
-            val turnCenter = (turn.top + turn.bottom) / 2
-            val legendCenter = (legend.top + legend.bottom) / 2
-            assertTrue("Turn status must sit midway between header and opponent",
-                kotlin.math.abs((turnCenter - (header.bottom + opponent.top) / 2).value) <= 1f)
-            assertTrue("Legend must sit midway between player label and actions",
-                kotlin.math.abs((legendCenter - (player.bottom + actionGroup.top) / 2).value) <= 1f)
-            assertTrue("Upper elements must not overlap", header.bottom <= turn.top && turn.bottom <= opponent.top)
-            assertTrue("Lower elements must not overlap", player.bottom <= legend.top && legend.bottom <= actionGroup.top)
-            assertTrue("Legend needs padding above and below",
-                legend.top - player.bottom >= legendGap - 1.dp &&
-                    actionGroup.top - legend.bottom >= legendGap - 1.dp)
-            val topMinimum = (header.bottom - header.top) + (turn.bottom - turn.top) +
-                (opponent.bottom - opponent.top) + padding * 2
-            val bottomMinimum = (player.bottom - player.top) + (legend.bottom - legend.top) +
-                (actionGroup.bottom - actionGroup.top) + padding * 2 + legendGap * 2
-            val expectedSide = minOf(content.right - content.left,
-                (content.bottom - content.top - maxOf(topMinimum, bottomMinimum) * 2).coerceAtLeast(0.dp))
-            assertTrue("Board must use the largest square compatible with centered control regions: actual=$width expected=$expectedSide",
-                kotlin.math.abs((width - expectedSide).value) <= 1.5f)
-            assertTrue("Header controls must stay centered with the board",
-                kotlin.math.abs(((header.left + header.right) / 2 - (board.left + board.right) / 2).value) <= 1f)
-            android.util.Log.i("MidnightChessTest",
-                "Board-first layout ${config.screenWidthDp}x${config.screenHeightDp}dp font${config.fontScale}: " +
-                    "boardCenter=${boardCenter.value} screenCenter=${screenCenter.value}; " +
-                    "paddingA=${padding.value} turnCenter=${turnCenter.value} legendCenter=${legendCenter.value}")
+            val actions = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
+            assertEquals("Turn status must sit midway between header and opponent",
+                ((header.bottom + opponent.top) / 2).value, ((turn.top + turn.bottom) / 2).value, 1f)
+            if (compose.onAllNodesWithText("White to move").fetchSemanticsNodes().isNotEmpty()) {
+                assertEquals("Turn text must share the player label's left edge", opponent.left.value,
+                    compose.onNodeWithText("White to move").getUnclippedBoundsInRoot().left.value, 1f)
+            }
+            if (full) {
+                val legend = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
+                assertEquals("Legend must sit midway between player and buttons",
+                    ((player.bottom + actions.top) / 2).value, ((legend.top + legend.bottom) / 2).value, 1f)
+            }
+            if (config.screenHeightDp >= 740) {
+                val padding = ((screen.bottom - screen.top) * .03f).coerceIn(8.dp, 32.dp)
+                val topPadding = header.top - screen.top
+                val bottomPadding = screen.bottom - actions.bottom
+                if (full)
+                    assertEquals("Top and bottom padding must stay balanced", topPadding.value, bottomPadding.value, 1f)
+                assertTrue("Padding must stay within the screen-relative limit",
+                    topPadding >= 0.dp && topPadding <= padding + 1.dp)
+                val legendHeight = if (full) {
+                    val bounds = compose.onNodeWithTag("board-legend").getUnclippedBoundsInRoot()
+                    bounds.bottom - bounds.top
+                } else 0.dp
+                val contentHeight = (header.bottom - header.top) + (turn.bottom - turn.top) +
+                    (opponent.bottom - opponent.top) + width + (player.bottom - player.top) +
+                    legendHeight + (actions.bottom - actions.top) + 24.dp
+                if (full && screen.bottom - screen.top - contentHeight >= padding * 2)
+                    assertEquals("Spare space must preserve 3% edge padding", padding.value, topPadding.value, 1f)
+            }
+        } else {
+            val controls = compose.onNodeWithTag("left-controls").getUnclippedBoundsInRoot()
+            assertTrue("Landscape controls must be left of the board", controls.right <= board.left)
+            assertEquals("Landscape rail must not leave an unused outer gutter", (screen.left + 8.dp).value, controls.left.value, 1f)
+            assertEquals("Board must use the right edge", (screen.right - 8.dp).value, board.right.value, 1f)
+            val largestSide = minOf(screen.right - screen.left - 224.dp, screen.bottom - screen.top - 16.dp)
+            assertEquals("Controls cannot reduce the maximum board", largestSide.value, width.value, 1f)
+            val gap = 8.dp + minOf(16.dp, (screen.right - screen.left - width - 224.dp).coerceAtLeast(0.dp))
+            assertEquals("Use spare width for a deliberate board gap", gap.value, (board.left - controls.right).value, 1f)
+            val names = listOf("white", "black").map {
+                compose.onNodeWithTag("player-name-$it").getUnclippedBoundsInRoot()
+            }.sortedBy { it.top.value }
+            assertEquals("Upper player name must align with the board top", board.top.value, names.first().top.value, 1f)
+            assertEquals("Lower player name must align with the board bottom", board.bottom.value, names.last().bottom.value, 1f)
+        }
+        if (compose.onAllNodesWithContentDescription("More options").fetchSemanticsNodes().isNotEmpty()) {
+            val more = compose.onNodeWithContentDescription("More options").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val new = compose.onNodeWithText("New").getUnclippedBoundsInRoot()
+            assertTrue("More options follows New", more.left >= new.right - 1.dp)
+            assertEquals("More options stays alongside New", ((more.top + more.bottom) / 2).value,
+                ((new.top + new.bottom) / 2).value, 1f)
+        }
+        val portrait = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        val roomy = listOf(360 to 800, 411 to 845, 411 to 891, 600 to 960, 800 to 1280, 960 to 600, 1280 to 800)
+            .any { (width, height) -> kotlin.math.abs(config.screenWidthDp - width) <= 2 &&
+                kotlin.math.abs(config.screenHeightDp - height) <= 2 }
+        if (config.fontScale <= 1.01f && roomy) {
+            assertFalse("Roomy phones and tablets must show all six buttons directly", condensed)
+        }
+        // Rotation can move navigation to the right, leaving a narrower rail at the same logical size.
+        val wideLandscapeRail = !portrait &&
+            compose.onNodeWithTag("left-controls").getUnclippedBoundsInRoot().let { it.right - it.left >= 280.dp }
+        if (portrait && config.screenWidthDp == 360 && config.screenHeightDp == 640 && config.fontScale <= 1.01f ||
+            wideLandscapeRail && config.screenWidthDp == 568 && config.screenHeightDp == 320 && config.fontScale <= 1.31f) {
+            assertFalse("Measured dense layouts must retain all six buttons", condensed)
         }
         android.util.Log.i("MidnightChessTest",
             "All main actions and board fully visible: ${config.screenWidthDp}x${config.screenHeightDp}dp, font scale ${config.fontScale}")
@@ -247,7 +361,7 @@ class OfflineAppTest {
     }
 
     @Test fun boardItselfIsCenteredWithControlsInMeasuredRegionsOnTallAndSmallPhones() {
-        compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val density = compose.activity.resources.displayMetrics.density
         val originalFontScale = compose.activity.resources.configuration.fontScale
         try {
@@ -271,35 +385,91 @@ class OfflineAppTest {
         }
     }
 
-    @Test fun slimmerMainButtonRetainsTouchAreaOutsideItsVisibleSurface() {
+    @Test fun compactBarKeepsTouchTargetsAndSecondaryActionsAccessible() {
         compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
-        val screen = compose.onNodeWithTag("game-screen").fetchSemanticsNode().boundsInRoot
-        val button = compose.onNodeWithTag("action-New game").fetchSemanticsNode().boundsInRoot
+        val originalDensity = compose.activity.resources.displayMetrics.density
+        try {
+            shell("wm size ${(320 * originalDensity).toInt()}x${(568 * originalDensity).toInt()}")
+            compose.waitUntil(10000) { compose.activity.resources.configuration.screenWidthDp <= 330 }
+            for (label in listOf("Undo", "Suggest", "New")) {
+                val bounds = compose.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot()
+                assertTrue("$label needs a readable 36dp visual surface", bounds.bottom - bounds.top >= 36.dp)
+            }
+            val surfaces = listOf("Undo", "Suggest", "New").map {
+                compose.onNodeWithTag("action-$it").getUnclippedBoundsInRoot()
+            }
+            for ((left, right) in surfaces.zipWithNext())
+                assertTrue("Visible button surfaces need at least 8dp separation", right.left - left.right >= 7.dp)
+            val group = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
+            assertTrue("The compact bar must retain 48dp touch regions", group.bottom - group.top >= 48.dp)
+            val screen = compose.onNodeWithTag("game-screen").fetchSemanticsNode().boundsInRoot
+            val options = compose.onNodeWithText("New").fetchSemanticsNode().boundsInRoot
+            val density = compose.activity.resources.displayMetrics.density
+            compose.onNodeWithTag("game-screen").performTouchInput {
+                click(Offset(options.center.x - screen.left, options.top - screen.top - 2 * density))
+            }
+            compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription("More options").performClick()
+            for (label in listOf("Undo", "Suggest", "New"))
+                compose.onAllNodes(hasText(label) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+            for (label in listOf("Flip", "History", "Training", "Theme", "About")) {
+                compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).performScrollTo().assertIsDisplayed()
+            }
+            compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Close Color theme").performClick()
+        } finally { shell("wm size reset") }
+    }
+
+    @Test fun nearSquareWindowKeepsPrimaryActionsPinnedWhileTheBoardScrolls() {
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val density = compose.activity.resources.displayMetrics.density
-        compose.onNodeWithTag("game-screen").performTouchInput {
-            click(Offset(button.center.x - screen.left, button.top - screen.top - 2 * density))
-        }
-        compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
+        try {
+            shell("wm size ${(673 * density).toInt()}x${(841 * density).toInt()}")
+            compose.waitUntil(10000) {
+                val config = compose.activity.resources.configuration
+                kotlin.math.abs(config.screenWidthDp - 673) <= 2 &&
+                    kotlin.math.abs(config.screenHeightDp - 841) <= 2
+            }
+            assertMainControlsFit()
+            val actions = compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot()
+            compose.onNodeWithTag("player-label").performScrollTo().assertIsDisplayed()
+            assertEquals("Primary actions stay pinned while scrolling the board content", actions,
+                compose.onNodeWithTag("main-actions").getUnclippedBoundsInRoot())
+            mainNode("New game").performClick()
+            compose.onNodeWithContentDescription("Close Start a new game").assertIsDisplayed().performClick()
+        } finally { shell("wm size reset") }
     }
 
     @Test fun capturedPiecesFollowPlayersAcrossFlipRestoreUndoAndSmallLayouts() {
         lateinit var vm: ChessViewModel
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
         compose.waitUntil(10000) { vm.loaded }
+        compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
+        val originalBoard = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
         compose.runOnIdle {
-            vm.newGame(false, true, EngineSettings())
             for ((from, to) in listOf(Square.E2 to Square.E4, Square.D7 to Square.D5,
                 Square.E4 to Square.D5, Square.D8 to Square.D5)) {
                 vm.tap(from); vm.tap(to)
             }
         }
+        assertEquals("Captures must not change board size or position", originalBoard,
+            compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
         fun assertCapturedRows() {
             compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
             compose.onNodeWithContentDescription("Black captured: White pawn").assertIsDisplayed()
             assertMainControlsFit()
         }
         assertCapturedRows()
-        fun capturePlayerRows(filename: String) {
+        val board = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
+        val opponent = compose.onNodeWithTag("opponent-label").getUnclippedBoundsInRoot()
+        val player = compose.onNodeWithTag("player-label").getUnclippedBoundsInRoot()
+        val upperCaptures = compose.onNodeWithTag("captured-black").getUnclippedBoundsInRoot()
+        val lowerCaptures = compose.onNodeWithTag("captured-white").getUnclippedBoundsInRoot()
+        assertTrue("Upper captures must fit inside their player strip",
+            upperCaptures.top >= opponent.top && upperCaptures.bottom <= opponent.bottom)
+        assertTrue("Lower captures must fit inside their player strip",
+            lowerCaptures.top >= player.top && lowerCaptures.bottom <= player.bottom)
+        fun saveFrame(filename: String) {
             compose.mainClock.advanceTimeBy(600)
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             android.os.SystemClock.sleep(300)
@@ -309,7 +479,38 @@ class OfflineAppTest {
             }
             bitmap.recycle()
         }
+        fun capturePlayerRows(filename: String, menu: Boolean = false) {
+            saveFrame(filename)
+            if (menu) {
+                val secondaryVisible = compose.onAllNodesWithText("Flip").fetchSemanticsNodes().isNotEmpty()
+                compose.onNodeWithContentDescription("More options").performClick()
+                for (label in listOf("Undo", "Suggest", "New"))
+                    compose.onAllNodes(hasText(label) and hasAnyAncestor(isPopup())).assertCountEquals(0)
+                for (label in if (secondaryVisible) listOf("Theme", "About") else listOf("Flip", "History", "Training"))
+                    compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).assertIsDisplayed()
+                saveFrame(filename.removeSuffix(".png") + "-menu.png")
+                compose.onNode(hasText("Theme") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
+                compose.onNodeWithContentDescription("Close Color theme").performClick()
+            }
+        }
         capturePlayerRows("captured-pieces-portrait.png")
+        val previewDensity = compose.activity.resources.displayMetrics.density
+        try {
+            for ((width, height) in listOf(320 to 568, 568 to 320, 360 to 640, 360 to 800, 411 to 891, 600 to 960, 960 to 600,
+                800 to 1280, 1280 to 800)) {
+                shell("wm size ${(width * previewDensity).toInt()}x${(height * previewDensity).toInt()}")
+                compose.waitUntil(10000) {
+                    val config = compose.activity.resources.configuration
+                    kotlin.math.abs(config.screenWidthDp - width) <= 2 &&
+                        kotlin.math.abs(config.screenHeightDp - height) <= 2
+                }
+                compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Black captured: White pawn").assertIsDisplayed()
+                assertMainControlsFit()
+                capturePlayerRows("captured-pieces-${width}x$height.png", menu = width == 320 || width == 568)
+            }
+        } finally { shell("wm size reset") }
+        compose.waitForIdle()
         val whiteBefore = compose.onNodeWithTag("captured-white").getUnclippedBoundsInRoot()
         val blackBefore = compose.onNodeWithTag("captured-black").getUnclippedBoundsInRoot()
         assertTrue(blackBefore.bottom < whiteBefore.top)
@@ -333,7 +534,7 @@ class OfflineAppTest {
                 config.screenWidthDp <= 330 && config.fontScale >= 1.29f
             }
             assertCapturedRows()
-            capturePlayerRows("captured-pieces-small-portrait.png")
+            capturePlayerRows("captured-pieces-small-portrait.png", menu = true)
             compose.activityRule.scenario.onActivity {
                 it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             }
@@ -341,7 +542,29 @@ class OfflineAppTest {
                 compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
             }
             assertCapturedRows()
-            capturePlayerRows("captured-pieces-small-landscape.png")
+            capturePlayerRows("captured-pieces-small-landscape.png", menu = true)
+            compose.runOnIdle {
+                vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java]
+                vm.setHints(HintSettings(100, 4))
+            }
+            val beforeHint = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
+            compose.runOnIdle { vm.suggest() }
+            compose.waitUntil(15000) { vm.hint != null && vm.busy == null }
+            for (label in listOf("Undo", "Suggest", "New"))
+                compose.onNodeWithText(label).assertIsDisplayed()
+            compose.onNodeWithContentDescription("More options").assertIsDisplayed()
+            val turn = compose.onNodeWithTag("turn-status-label", useUnmergedTree = true)
+            val hint = compose.onNodeWithTag("hint-status", useUnmergedTree = true)
+            assertTrue("Hint needs a clear gap from turn status",
+                hint.getUnclippedBoundsInRoot().left - turn.getUnclippedBoundsInRoot().right >= 7.dp)
+            for (text in listOf(turn, hint)) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                assertTrue("Hint and turn must each stay on one line", layouts.all { it.lineCount == 1 })
+            }
+            assertEquals("Suggestions cannot move the board", beforeHint,
+                compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
+            capturePlayerRows("captured-pieces-small-landscape-suggestion.png", menu = true)
         } finally {
             compose.activityRule.scenario.onActivity {
                 it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -357,11 +580,11 @@ class OfflineAppTest {
         compose.onNodeWithContentDescription("White captured: Black pawn").assertIsDisplayed()
         compose.runOnIdle { vm.undo() }
         compose.onNodeWithTag("captured-white").assertDoesNotExist()
-        compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
+        compose.runOnIdle { vm.newGame(false, true, EngineSettings()); vm.setHints(HintSettings()) }
     }
 
     @Test fun entryButtonsAndBoardFitSmallPortraitAndLandscapeWithoutScrolling() {
-        compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         assertMainControlsFit()
         val density = compose.activity.resources.displayMetrics.density
         val originalFontScale = compose.activity.resources.configuration.fontScale
@@ -370,13 +593,15 @@ class OfflineAppTest {
             compose.waitUntil(10000) { compose.activity.resources.configuration.screenWidthDp <= 330 }
             compose.waitForIdle()
             assertMainControlsFit()
-            compose.onNodeWithText("Training").performClick()
+            mainNode("Training").performClick()
             compose.onNodeWithText("Reset to last good move").assertIsDisplayed()
             compose.onNodeWithText("Suggestion settings").assertIsDisplayed().performClick()
             compose.onNodeWithContentDescription("Close Suggestion settings").performClick()
             compose.onNodeWithContentDescription("Close Training tools").performClick()
-            compose.onNodeWithText("History").performClick()
+            mainNode("History").performClick()
             compose.onNodeWithText("Move history").assertIsDisplayed()
+            compose.onAllNodes(hasTestTag("board-legend") and hasAnyAncestor(isDialog())).assertCountEquals(0)
+            compose.onNodeWithText("Share PGN").assertIsDisplayed()
             compose.onNodeWithContentDescription("Close Move history").performClick()
             assertMainControlsFit()
             shell("settings put system font_scale 1.3")
@@ -462,6 +687,9 @@ class OfflineAppTest {
                     val bounds = compose.onNodeWithTag(coordinate, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
                     assertTrue("Coordinate $coordinate must stay inside the original board",
                         squareBounds.any { it.contains(bounds.topLeft) && it.contains(bounds.bottomRight - Offset(.1f, .1f)) })
+                    assertTrue("Coordinates must not cover more than 30% of a square",
+                        bounds.width <= squareBounds.first().width * .3f + 1 &&
+                            bounds.height <= squareBounds.first().height * .3f + 1)
                 }
                 val frame = board.getUnclippedBoundsInRoot()
                 val squareWidths = ('a'..'h').map {
@@ -469,7 +697,7 @@ class OfflineAppTest {
                     (bounds.right - bounds.left).value
                 }.sum()
                 assertTrue("Coordinates must not shrink or shift the grid",
-                    kotlin.math.abs(squareWidths - (frame.right - frame.left - 4.dp).value) <= 1f)
+                    kotlin.math.abs(squareWidths - (frame.right - frame.left).value) <= 1f)
                 val coordinateImages = labels.associateWith {
                     compose.onNodeWithTag(it, useUnmergedTree = true).captureToImage().toPixelMap()
                 }
@@ -540,7 +768,7 @@ class OfflineAppTest {
         }
 
     @Test fun themePresetsDropdownAndPinnedFooterFitSmallPhones() {
-            compose.waitUntil(10000) { compose.onAllNodesWithText("Theme").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
             val density = compose.activity.resources.displayMetrics.density
             val originalFontScale = compose.activity.resources.configuration.fontScale
             try {
@@ -550,8 +778,16 @@ class OfflineAppTest {
                     val config = compose.activity.resources.configuration
                     config.screenWidthDp <= 330 && config.fontScale >= 1.29f
                 }
-                compose.onNodeWithText("Theme").performClick()
+                mainNode("Theme").performClick()
                 assertThemeMenuFits()
+                compose.mainClock.advanceTimeBy(100)
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                android.os.SystemClock.sleep(300)
+                val bitmap = checkNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+                saveValidationArtifact("theme-footer-simplified.png", "image/png") {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+                bitmap.recycle()
                 compose.onNodeWithContentDescription("Red color").assertDoesNotExist()
                 compose.onNodeWithText("Custom RGB").performClick()
                 compose.onNodeWithContentDescription("Red color").assertExists()
@@ -616,7 +852,7 @@ class OfflineAppTest {
     }
 
     @Test fun dialogButtonsHaveCenteredLabelsAndConsistentDimensionsAcrossPhoneSizes() {
-        compose.waitUntil(10000) { compose.onAllNodesWithText("New game").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val density = compose.activity.resources.displayMetrics.density
         val originalFontScale = compose.activity.resources.configuration.fontScale
         try {
@@ -630,7 +866,7 @@ class OfflineAppTest {
                     }
                 }
                 compose.waitForIdle()
-                compose.onNodeWithText("Training").performClick()
+                mainNode("Training").performClick()
                 assertWiderDialogFits("Training tools")
                 assertEqualButtonPair("Suggest move", "Reset to last good move")
                 assertFullWidthDialogAction("Suggestion settings", "Training tools")
@@ -641,7 +877,7 @@ class OfflineAppTest {
                 assertFullWidthDialogAction("Apply settings", "Suggestion settings")
                 compose.onNodeWithContentDescription("Close Suggestion settings").performClick()
                 compose.onNodeWithContentDescription("Close Training tools").performClick()
-                compose.onNodeWithText("New game").performClick()
+                mainNode("New game").performClick()
                 assertWiderDialogFits("Start a new game")
                 assertEqualButtonPair("Computer", "Local")
                 dialogNode("Computer").performScrollTo().performClick()
@@ -649,18 +885,18 @@ class OfflineAppTest {
                 assertEqualButtonPair("Default", "Advanced")
                 assertFullWidthDialogAction("Start game", "Start a new game")
                 compose.onNodeWithContentDescription("Close Start a new game").performClick()
-                compose.onNodeWithText("Theme").performClick()
+                mainNode("Theme").performClick()
                 assertWiderDialogFits("Color theme")
                 for (pair in listOf("Green" to "Blue", "Rose" to "Amber")) {
                     assertEqualButtonPair(pair.first, pair.second, hasSwatch = true)
                 }
                 compose.onNodeWithContentDescription("Close Color theme").performClick()
-                compose.onNodeWithText("About").performClick()
+                mainNode("About").performClick()
                 assertWiderDialogFits("About Midnight Chess")
                 assertFullWidthDialogAction("Privacy policy", "About Midnight Chess")
                 assertFullWidthDialogAction("Read licenses", "About Midnight Chess")
                 compose.onNodeWithContentDescription("Close About Midnight Chess").performClick()
-                compose.onNodeWithText("History").performClick()
+                mainNode("History").performClick()
                 assertWiderDialogFits("Move history")
                 assertFullWidthDialogAction("Share PGN", "Move history")
                 compose.onNodeWithContentDescription("Close Move history").performClick()
@@ -683,8 +919,8 @@ class OfflineAppTest {
         for (hex in listOf("#c5e99a", "#a2c7eb", "#c7a2eb", "#eba2bb", "#ebcda2", "#a2ebeb", "#000000")) {
             compose.runOnIdle { vm.setTheme(hex) }
             val accent = boardPalette(hex).accent
-            for (label in listOf("Suggest move", "History", "Undo move", "Flip board", "Training")) {
-                val button = compose.onNodeWithTag("action-$label").assertIsDisplayed()
+            for (label in listOf("Suggest", "Undo")) {
+                val button = compose.onNodeWithText(label).assertIsDisplayed()
                 val pixels = button.captureToImage().toPixelMap()
                 fun isAccent(x: Int, y: Int): Boolean {
                     val pixel = pixels[x, y]
@@ -732,7 +968,7 @@ class OfflineAppTest {
             vm.tap(Square.E4)
         }
         val original = vm.state
-        compose.onNodeWithText("About").performClick()
+        mainNode("About").performClick()
         dialogNode("Privacy policy").performScrollTo().performClick()
         assertWiderDialogFits("Privacy policy")
         compose.onNodeWithText("The app does not collect or transmit", substring = true)
@@ -759,7 +995,7 @@ class OfflineAppTest {
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
         compose.waitUntil(10000) { vm.loaded }
         compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
-        compose.onNodeWithText("New game").performClick()
+        mainNode("New game").performClick()
         dialogNode("Computer").performClick()
         compose.onNodeWithContentDescription("Computer skill level").performScrollTo().performSemanticsAction(
             SemanticsActions.SetProgress) { it(7f) }
@@ -768,7 +1004,7 @@ class OfflineAppTest {
             assertEquals(EngineSettings(skill = 7), vm.state.engine)
             assertFalse(vm.state.engine.limitStrength)
         }
-        compose.onNodeWithText("New game").performClick()
+        mainNode("New game").performClick()
         dialogNode("Advanced").performScrollTo().performClick()
         val checkbox = compose.onNodeWithContentDescription("Use Elo instead of skill level")
         checkbox.assertIsOff()
@@ -798,13 +1034,13 @@ class OfflineAppTest {
     }
 
     @Test fun longDialogsUseAdditionalHeightOnTallPhonesWithoutHidingTheirCloseButton() {
-        compose.waitUntil(10000) { compose.onAllNodesWithText("About").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
         val density = compose.activity.resources.displayMetrics.density
         try {
             shell("wm size ${(411 * density).toInt()}x${(891 * density).toInt()}")
             compose.waitUntil(10000) { compose.activity.resources.configuration.screenHeightDp >= 880 }
             compose.waitForIdle()
-            compose.onNodeWithText("About").performClick()
+            mainNode("About").performClick()
             dialogNode("Read licenses").performScrollTo().performClick()
             val dialog = compose.onNodeWithTag("dialog-About Midnight Chess").getUnclippedBoundsInRoot()
             assertTrue("Long dialogs must be allowed past the former 650dp height cap",
@@ -818,12 +1054,46 @@ class OfflineAppTest {
         } finally { shell("wm size reset") }
     }
 
+    @Test fun dialogKeyboardDoesNotResizeTheBoardOrChangeItsLayoutMode() {
+        compose.waitUntil(10000) { compose.onAllNodesWithTag("game-screen").fetchSemanticsNodes().isNotEmpty() }
+        val density = compose.activity.resources.displayMetrics.density
+        try {
+            for ((width, height) in listOf(411 to 891, 960 to 600)) {
+                shell("wm size ${(width * density).toInt()}x${(height * density).toInt()}")
+                compose.waitUntil(10000) {
+                    val config = compose.activity.resources.configuration
+                    kotlin.math.abs(config.screenWidthDp - width) <= 2 &&
+                        kotlin.math.abs(config.screenHeightDp - height) <= 2
+                }
+                val before = compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot()
+                mainNode("Training").performClick()
+                dialogNode("Suggestion settings").performScrollTo().performClick()
+                dialogNode("Advanced").performScrollTo().performClick()
+                compose.onNode(hasSetTextAction() and hasText("Search time (100 to 5000 ms)"))
+                    .performScrollTo().performClick()
+                compose.waitUntil(10000) {
+                    ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                        ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                }
+                assertEquals("Keyboard must not resize the non-editable game screen", before,
+                    compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
+                compose.onNodeWithContentDescription("Close Suggestion settings").performClick()
+                compose.onNodeWithContentDescription("Close Training tools").performClick()
+                compose.waitUntil(10000) {
+                    ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                        ?.isVisible(WindowInsetsCompat.Type.ime()) != true
+                }
+                assertEquals(before, compose.onNodeWithTag("chessboard").getUnclippedBoundsInRoot())
+            }
+        } finally { shell("wm size reset") }
+    }
+
     @Test fun unconfirmedGameAndSuggestionChoicesSurviveActivityRecreation() {
         lateinit var vm: ChessViewModel
         compose.runOnIdle { vm = ViewModelProvider(compose.activity)[ChessViewModel::class.java] }
         compose.waitUntil(10000) { vm.loaded }
         compose.runOnIdle { vm.newGame(false, true, EngineSettings()) }
-        compose.onNodeWithText("New game").performClick()
+        mainNode("New game").performClick()
         dialogNode("Computer").performClick()
         dialogNode("Black").performClick()
         dialogNode("Advanced").performClick()
@@ -840,7 +1110,7 @@ class OfflineAppTest {
             assertEquals(750, vm.state.engine.time)
             vm.newGame(false, true, EngineSettings())
         }
-        compose.onNodeWithText("Training").performClick()
+        mainNode("Training").performClick()
         dialogNode("Suggestion settings").performClick()
         dialogNode("Advanced").performClick()
         compose.onNode(hasSetTextAction() and hasText("Search time (100 to 5000 ms)")).performTextReplacement("220")

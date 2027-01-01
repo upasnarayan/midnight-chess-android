@@ -157,7 +157,9 @@ class PieceAnimationTest {
             activity.setContent { MidnightApp(vm) }
         }
         compose.waitUntil(10000) { vm.loaded }
-        compose.onNodeWithText("Training").performClick()
+        if (compose.onAllNodesWithText("Training").fetchSemanticsNodes().isEmpty())
+            compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Training").performScrollTo().performClick()
         compose.onNode(hasText("Reset to last good move") and hasAnyAncestor(isDialog())).performClick()
         compose.waitUntil(15000) { vm.busy == null }
         compose.onNodeWithText("Reset analysis").assertIsDisplayed()

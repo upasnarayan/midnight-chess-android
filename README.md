@@ -1,341 +1,61 @@
 # Midnight Chess for Android
 
-Native, offline chess built with Kotlin, Jetpack Compose, and Stockfish 19 Lite.
-This is not a WebView or a wrapper around the website. Android 8.0+ (API 26),
-64-bit ARM phones and x86-64 emulators are supported.
+A native, offline chess app with a dark theme. Play against the computer or
+another person on the same device, get move suggestions, and revisit mistakes.
+No accounts, ads, analytics, or internet connection required.
 
-## Features
+Prefer a browser? [Play the web version](https://upasnarayan.github.io/midnight-chess/).
+See the [web app README](https://github.com/upasnarayan/midnight-chess/blob/main/README.md)
+for its features. It is a separate app with its own layout.
 
-- Play the computer or another person on the same device. No accounts or server.
-- Stockfish only, without an engine selector or custom weakening.
-- Default opponent: Skill Level 0, Elo limiter off, 600 ms per move. New game has
-  a native Skill Level slider from 0 to 20 without estimated Elo labels.
-- Advanced controls for native Skill Level, Elo limiting, Elo target, and time.
-  Fields appear in Skill Level, search time, then Elo order.
-  Advanced starts in Skill Level mode; checking **Use Elo instead of skill level**
-  enables the precise Elo field and disables Skill Level. Existing saved games
-  retain their actual settings; changing the slider does not affect training strength.
-- Legal moves, check/draw detection, castling, en passant, four promotions,
-  undo, board flip, legal-destination hints, and PGN sharing.
-- Pieces animate over 480 ms, matching the website, for human/computer moves and
-  undo. Castling moves the rook too; promotion changes the piece at the end.
-  Computer-game undo reverses both plies in order. Android's disabled-animation
-  setting skips movement. Flip, resize, reset, new game, and restored saves do
-  not replay old moves; interrupted movement cannot change the actual game.
-  Board flip rotates the board over 480 ms with the pieces kept upright.
-  The computer may calculate during your move, but its reply is applied only
-  after the current piece movement and board flip have finished. Undo or a new
-  game invalidates any queued reply; reduced motion introduces no extra delay.
-- Saved games, themes, and settings stay on the device.
-- New game and suggestion dialog edits survive screen rotation. PGN sharing
-  sends a real `.pgn` file with temporary read permission, not text mislabeled
-  as a file. Suggested moves use SAN, including promotion choices.
-- Six theme presets and custom RGB sliders. Trails, suggestions, selection,
-  and legend adjust together. Dark accents are lightened for readable text.
-- Full-strength suggestions with separate Default/Advanced time and depth.
-  Defaults: 600 ms and depth 20; supported ranges: 100–5000 ms, 1–64 plies.
-- Reset to before the latest significant mistake, with confirmation before
-  discarding moves. Full-strength analysis uses 300 ms/depth 18 per search,
-  with a threshold of 100 centipawns. Mate distance changes alone are ignored.
-  If no significant mistake is found, a result dialog explains that the game
-  was left unchanged instead of silently returning to the normal turn status.
-- Visible top-right close controls on every settings/game dialog.
-- Dialog action labels are centered, paired controls share equal dimensions,
-  and standalone actions span the content width with consistent padding.
-  Dialogs use 90% of available width (up to 600dp), reducing phone side margins
-  to about half their former size while retaining scrolling and close controls.
-  Their maximum height also halves the spare vertical margins relative to the
-  former 650dp limit; short dialogs still wrap their content rather than stretch.
-- A screen-fitting board with always-visible New game, Training, History,
-  Suggest move, Undo move, and Flip board entry buttons. Theme and About stay
-  in the header. Landscape places the action panel beside the board.
-- Website-style header branding: a rounded knight badge and a single-line
-  **midnight**chess. wordmark that sizes to the available space. The badge and
-  dot use the selected theme accent, including custom RGB colors, while the
-  text retains readable light and muted colors. Header spacing and board
-  centering are unchanged.
-- Training tools and move history open in dialogs, instead of pushing controls
-  below the screen. Suggestion settings return to Training when closed.
-  Compact player labels and legend line heights leave the board nearly the full
-  available width on standard phones while keeping every action visible. Both
-  button rows share the board's side edges and use compact rectangular controls.
-  In portrait the square board itself is centered in the usable screen, excluding
-  system bars. Padding A is 3% of usable screen height, bounded to 8–32dp:
-  header below the upper safe edge, opponent and
-  player labels next to the board, and actions above the lower safe edge.
-  Turn status is centered between the header and opponent label. The larger
-  11sp legend is centered between the player label and actions. The board uses
-  the largest centered square that leaves room for those measured elements.
-  The legend reserves at least half of padding A (bounded to 8–12dp) above and
-  below, including on short screens. Main buttons use slimmer 40dp visual
-  surfaces within spaced touch regions, and the landscape panel has explicit
-  12dp gaps between status, buttons, and legend.
-- The opponent is labelled Computer. Stockfish attribution remains in About.
-- Each player's label shows the opposing pieces they have captured, in capture
-  order, matching the website. Icons occupy a wrapping row below the label only
-  when captures exist. On screens at most 640dp tall, they share the label row
-  in a horizontally scrollable strip to preserve room for the board and controls.
-  Portrait and landscape both show the player labels.
-  Lists derive from replayed move history, including en passant and captured
-  promoted pieces, so undo, mistake rewinds, restored saves, and board flips
-  remain consistent without additional saved state.
-- Suggestion and selection borders stay inset inside their squares, including
-  when the board is flipped. Theme presets and the footer stay visible, with
-  custom RGB sliders under an expandable dropdown.
-- Startup uses Android's native indeterminate loading indicator, rather than a
-  custom Compose animation, with a Loading game label. If Android animations are disabled, startup
-  checks the actual Android animator setting and shows text-only loading status
-  instead of a frozen spinner. Changes to that setting update a visible loading
-  screen immediately. Startup tests use the real activity/frame clock and a
-  pending background restore, not only an isolated spinner. Saved preferences
-  are opened off the UI thread. No artificial startup delay is added.
-- Both main action rows use visible themed buttons. Enabled labels and borders
-  use the selected accent; disabled actions retain a muted outline.
-- Searches show a progress status without flashing Cancel search buttons.
-  New game, undo, or playing another legal move still invalidates pending work.
-  Short game-status labels omit terminal periods; descriptions use sentences.
-- File letters and rank numbers stay inside the board without reducing its size.
-  Thinner highlight borders leave protected gaps around coordinate labels.
-  At normal text size the coordinate badges are transparent, so their background
-  does not cut corners off pieces. Large text retains a readable backing.
+## Get the app
 
-All engine code and neural-network data are in the native library. There is no
-INTERNET permission, runtime download, telemetry, account, or remote multiplayer.
-This uses the upstream Stockfish.js 19.0.2 C++ **Lite** build option, compiled
-natively for Android, not its JavaScript/WASM runtime. It is the same engine
-variant used by the website, with a much smaller model than full Stockfish 19.
-Lite is weaker than the full model; full-strength suggestions mean Skill 20 of
-this bundled Lite engine, not the larger full-model build.
+1. Open [Releases](https://github.com/upasnarayan/midnight-chess-android/releases)
+   on your Android device and download an alpha `.apk`.
+2. Allow installation from your browser if Android asks, then open Midnight Chess.
+3. Choose **New**, select **Computer** or **Local**, and start playing.
 
-The Lite network is embedded using upstream's standard INCBIN support. Android
-loads it with the native library, with no asset unpacking or second model file
-in app data. Obsolete full-size model files from earlier test builds are removed
-when the engine loads. Subsequent searches reuse the native engine. Engine work
-is off the UI thread. Cancelling a task discards its result; an in-flight native search may
-finish its current bounded calculation before the next task can start.
+Current released alphas require **Android 8.0 or later and a compatible 64-bit
+Android device**. Support for 32-bit Android phones is being prepared separately.
+You do not need Android Studio or any developer tools.
 
-Elo targets are approximate. Even the lowest Stockfish setting can be difficult.
-Suggestions and mistake rewinds are finite analyses, not guaranteed winning moves.
-Games end automatically on threefold repetition and the fifty-move rule.
-Insufficient-material detection matches the web version: bare kings, a single
-minor piece against a bare king, or bishops only on the same square color.
-Knight-versus-knight and bishop-versus-knight endings remain playable.
+These are early test builds, not a public Google Play production release.
+Updating between test APKs can require uninstalling the previous build.
+That removes its saved game, so export your PGN first if you want to keep it.
 
-The Android interface does not currently show the website's captured-piece row.
-It also reuses a native engine rather than recreating web workers, so cancelling
-an analysis can leave its bounded native calculation finishing before the next
-search starts. These are known platform differences, not claims of complete UI
-or timing parity.
+## What you can do
 
-## Try on your phone
+- **Play your way:** computer difficulty from Skill 0 to 20, optional advanced
+  settings, or a two-player game on one device.
+- **Get help:** **Suggest** recommends a full-strength move, independently of
+  the opponent's difficulty. **Training** can find a recent significant mistake
+  and offer a rewind. Suggestions are not guaranteed winning lines.
+- **Review and share:** undo moves, flip the board, browse move history, and
+  share a game as a PGN file.
+- **Choose your colors:** six presets and custom RGB colors, with readable
+  highlights and move markers.
+- **Pick up later:** your game, theme, and settings are saved on this device.
 
-Open this repository's **Releases** page in your Android browser and download
-the `.apk` test build. Allow installation from that browser if Android requests
-it, then open Midnight Chess. You do not need Android Studio or Copilot installed.
-The APK includes the native Lite engine and its model; its size is shown with the release.
-After installing, airplane mode can be used to verify offline play and training.
+The board adapts to portrait and landscape phones and tablets. All six action
+buttons are shown when they fit; constrained screens use **More options**.
+When a pawn reaches the opposite end of the board, choose its promotion using
+the Queen, Rook, Bishop, or Knight icon buttons.
 
-Pre-releases are debug-signed test builds for 64-bit Android phones, not Play
-Store releases. Test signing keys can differ between CI builds; Android may
-require uninstalling an earlier test build, which also removes its saved game.
-Share the PGN before uninstalling if you want to keep a game.
+## Privacy and help
 
-## Build and test
+The app works in airplane mode. It does not collect gameplay data or contact
+a server. Sharing a PGN is an action you choose.
+Read the [privacy policy](https://upasnarayan.github.io/midnight-chess/android-privacy.html),
+also available offline under **About**.
 
-Requires JDK 17, Android SDK 36, NDK 28.2.13676358, CMake 3.22.1, and Python 3.
+Found a problem? [Open an issue](https://github.com/upasnarayan/midnight-chess-android/issues)
+with the app version, device model, Android version, and steps to reproduce it.
+Do not include passwords, signing keys, or other private information.
 
-```sh
-git clone --recurse-submodules https://github.com/upasnarayan/midnight-chess-android.git
-cd midnight-chess-android
-./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
-./gradlew connectedDebugAndroidTest
-```
+## Source and development
 
-Set `ANDROID_HOME` or use Android Studio's local SDK configuration.
-The wrapper pins Gradle 8.13. The small Lite model is vendored at
-`engine/networks/nn-61e7af4bb97d.nnue`; the build verifies its complete SHA-256
-before embedding it. No model download or extraction is required at build time
-or runtime. Initial dependency and SDK installation still needs internet access.
-Model provenance and the source release checksum are recorded in `licenses/NOTICE.txt`.
+Midnight Chess is open source under [GPLv3](LICENSE), using Stockfish Lite and
+Chesslib. See [third-party notices](licenses/NOTICE.txt).
 
-GitHub Actions runs JVM tests, lint, both ABI builds, and emulator tests.
-The build artifact contains a debug-signed APK for device testing, an **unsigned**
-release AAB, and reports. The debug APK is not a production Play Store release.
-No production signing credentials are present in this repository.
-
-## Google Play
-
-Application ID: `io.github.upasnarayan.midnightchess`. Choose the permanent ID
-before the first Play release. The owner must configure production signing or
-Play App Signing, choose a release version, test on real devices, prepare store
-assets/support details, and complete current Play Console policy declarations.
-Ordinary pushes never publish to Google Play. Publishing a versioned GitHub app
-release (for example `v0.1.0-alpha.13`, including a prerelease) automatically starts
-**Send app release to internal testing**. It resolves that tag's exact commit and
-configured version code, then starts **Publish Play internal test** on `main`
-with that immutable source commit. Drafts and source-only `play-internal-*`
-releases do not trigger uploads. There is no production publication step.
-
-### One-time internal publishing setup
-
-1. In GitHub repository **Settings → Environments**, create `play-internal`.
-   Leave **Required reviewers** empty and restrict deployment branches to `main`.
-   Internal testing requires no separate approval after starting the
-   workflow. A future production workflow should use a separate environment
-   with required reviewers; this workflow cannot publish to production.
-2. In Google Cloud, enable the **Google Play Android Developer API** and create
-   a dedicated service account. No Google Cloud Owner/Editor role is needed just
-   to publish to Play. Create its JSON key and keep it private.
-3. Invite that service-account email in Play Console **Manage account →
-   Users and permissions** (at developer-account level, outside the app).
-   Grant access only to Midnight Chess with **View app information (read-only)**
-   and **Release apps to testing tracks**. Add **Manage testing tracks and edit
-   tester lists** only if Play reports that it is required. Do not grant
-   production-release, financial, account-admin, or other-app access.
-4. Add these **environment secrets** to `play-internal`, never to source or chat:
-
-   | Secret | Value |
-   | --- | --- |
-   | `PLAY_UPLOAD_KEYSTORE_BASE64` | Base64 contents of the existing upload `.jks` |
-   | `PLAY_UPLOAD_STORE_PASSWORD` | Existing keystore password |
-   | `PLAY_UPLOAD_KEY_PASSWORD` | Existing `upload` alias key password, often the same |
-   | `PLAY_SERVICE_ACCOUNT_JSON` | Complete service-account JSON key |
-
-   In PowerShell, copy the encoded keystore directly to the clipboard:
-
-   ```powershell
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\midnight-chess-upload.jks).Path)) | Set-Clipboard
-   ```
-
-   Paste it into the keystore secret, save, then clear the clipboard. Base64 is
-   not encryption. The existing key alias must remain `upload`; never generate a
-   replacement upload key merely to configure CI.
-
-### Publishing an internal test
-
-### PR visual approval
-
-App changes are proposed in a PR. **Visual release review** exercises three native
-UI tours on each of eight phone/tablet/font configurations. The PR's Checks tab
-links to the Actions run; download the `visual-review-<screen-size>` artifacts
-and open `README.html` to inspect full-resolution screenshots and the per-step
-coverage report. Artifacts expire after 30 days. Failures remain in the report.
-The scope is all primary features on the listed configurations, not exhaustive
-coverage of every chess position, device, accessibility service, or failure mode.
-Only the PGN chooser launch is intercepted; no game is sent to another app.
-
-In repository **Settings → Rules → Rulesets**, protect `main`: require a pull
-request and the **Visual review complete** status check. If another reviewer is
-available, require an approving review with stale approvals dismissed on changes.
-GitHub does not allow authors to approve their own PRs. For a sole-maintainer
-PR authored by your account, review the evidence and leave the exact comment
-`Screenshots approved: <PR-head-SHA>` instead; the evidence comment supplies that text.
-Do not require an impossible self-review in branch rules. The release guard
-accepts either an authorized approving review or that explicit approval comment,
-only for the exact tested head and after the visual run completed.
-It refuses direct pushes, missing full-matrix evidence, and stale approvals.
-The workflow supplies evidence; only the reviewer decides whether the screenshots look
-acceptable. A two-screen smoke run does not pass the PR's full-review check.
-
-Once an approved app PR is merged, **Release approved app version** creates a
-GitHub release only if its version tag does not already exist. That dispatches
-the exact version to Internal testing. CI-only/documentation changes do not
-create app releases, and reusing a versionName does not create another upload.
-Increment both versionName and versionCode in an app PR intended for release.
-No separate `visual-review` environment approval is used: PR approval is the
-visual gate. An environment of that name can remain unused. Production
-publishing remains out of scope and needs its own protected approval policy.
-
-The recording harness lives outside app sources and is injected only into the
-instrumentation-test APK. The manifest identifies both the exact app commit and
-the separate harness commit. Screenshots never contain signing secrets.
-No GIFs or videos are generated. Download the combined `visual-review-html-bundle`,
-unzip it, and open `index.html`. PNGs are kept at original resolution and stored
-once, with additional checkpoints for loading, open dialogs and final boards.
-
-### Internal-test upload mechanics
-
-Normal flow: publish the reviewed GitHub app release. The version tag must match
-the app's `versionName`, and its `versionCode` must be unused on Play. The trigger
-uses short English notes linking to the full GitHub release notes. The workflow
-builds the tag's source, not a newer app from `main`. No user workflow click is
-needed. Layout-preview branches remain unpublished until explicitly released.
-
-To test the trigger against an existing release without uploading, run **Send
-app release to internal testing** with its tag and **dry_run** checked. Creating a
-GitHub release with a workflow's `GITHUB_TOKEN` does not generate another workflow
-run; such release-creation workflows must explicitly dispatch this trigger.
-Releases created by the owner or a separate authorized GitHub App use the normal
-published-release event.
-
-For recovery or a direct on-demand run, open **Actions → Publish Play internal
-test → Run workflow** on `main`. Supply
-an unused version code higher than every code already uploaded to Play, a name
-up to 50 characters, and English release notes up to 500 characters without
-`<en-US>` tags. Codes are explicit rather than derived from CI run numbers, which
-could collide with manually uploaded builds. `versionName` remains the app's
-configured version; update it in source for a new named app version. A
-`source_ref` supplied by the release trigger selects the immutable release
-commit; leaving it blank builds the workflow commit.
-
-Leave **dry_run** checked first. It runs the existing JVM/lint/build and emulator
-checks and creates a `play-internal-package` artifact containing the unsigned
-verified AAB, English notes, build metadata, and complete matching source.
-It reads no signing credentials, creates no public release, and does not
-contact Google Play. The metadata records the exact source commit and version
-code; `PLAY_VERSION_CODE` overrides only the code during that build.
-
-When ready, run again with the same reviewed inputs and **dry_run** unchecked.
-No additional environment approval is required. The job restores credentials into
-private temporary files, signs the AAB, verifies its signature, publishes the
-matching complete GPL source as a GitHub prerelease, and uploads the AAB to Play
-**Internal testing** with status `completed`. It does not use **Internal app
-sharing**, modify testers, or publish a production release. Source prereleases
-are public even if Play subsequently rejects the upload. A retry can reuse a
-source prerelease only when its commit and archive digest match exactly.
-
-Credentials are not included in artifacts or source archives and temporary key
-files are deleted even after an upload error. Restrict changes to publishing
-workflows, and review the exact commit before manually running a real upload.
-Keep the environment's main-only branch restriction enabled to protect its
-secrets. Google Play approval/processing and account eligibility remain external
-requirements. An already-used version code cannot be uploaded again, even if a
-previous release was discarded.
-
-The manually dispatched **Capture Play Store screenshots** workflow captures four
-unaltered native screens each at 1080x1920 (phone), 1920x1080 (7-inch-class
-tablet layout), and 2560x1440 (10-inch-class tablet layout). Logical densities
-exercise the responsive layouts; these are emulator configurations, not physical
-hardware certifications. The artifact includes dimensions and board bounds.
-Its screenshot test is skipped unless explicitly enabled by that workflow.
-
-The Android privacy policy is bundled for offline reading under **About →
-Privacy policy** and published at
-https://upasnarayan.github.io/midnight-chess/android-privacy.html for Play Console.
-It covers local retention/deletion, user-directed PGN exports, the absence of
-developer-operated telemetry, and a public privacy contact. Keep the bundled
-policy and hosted page consistent when data handling changes. This policy
-applies to Android, not the separate browser game. The owner must still review
-Data safety, audience/content rating, export declarations, and final signing.
-
-Native libraries use a recent NDK and 16 KB ELF page alignment. Validate the
-release bundle and test it on required Android/device configurations before
-submitting to Play. This initial version is a test build, not a Play-ready claim.
-
-## Source and licenses
-
-This application is distributed under GPLv3; see `LICENSE`. Both native engine source and
-rules-library source are pinned git submodules:
-
-- Stockfish.js 19.0.2 native Lite (`6ab3d63f7fe06d609b113f1caff2eac039542843`), GPLv3.
-- Chesslib 1.3.7 (`2e9b4e1a71a84d4fe147e762cf39c82a8cd4c251`), Apache 2.0.
-
-`licenses/NOTICE.txt` records provenance. Build preparation bundles their license
-texts; the app exposes them under About. JNI/CMake integration and all app code
-are here. When distributing binaries, supply the matching complete corresponding
-source (including submodules, build files and engine network) under the applicable
-licenses, not only an unrelated latest source branch. Preserve notices.
-
-The existing [web version](https://upasnarayan.github.io/midnight-chess/) is
-maintained separately and is unchanged by this project. Designs and product
-behavior are aligned, but Android has its own native interface and release process.
+Building, testing, release workflows, and publishing setup are documented in
+[MAINTAINING.md](MAINTAINING.md).

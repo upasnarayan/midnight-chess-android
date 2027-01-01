@@ -18,6 +18,16 @@ import java.io.File
 class StoreScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    private fun openMainAction(label: String) {
+        val short = if (label == "New game") "New" else label
+        if (compose.onAllNodesWithText(short).fetchSemanticsNodes().isNotEmpty())
+            compose.onNodeWithText(short).performClick()
+        else {
+            compose.onNodeWithContentDescription("More options").performClick()
+            compose.onNodeWithText(label).performScrollTo().performClick()
+        }
+    }
+
     private fun shell(command: String) {
         val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
         android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes() }
@@ -57,9 +67,7 @@ class StoreScreenshotTest {
                 fun capture(name: String) {
                     compose.waitForIdle()
                     assertNull(vm.error)
-                    for (label in listOf("Theme", "About", "New game", "Training")) {
-                        compose.onNodeWithText(label).assertExists()
-                    }
+                    compose.onNodeWithTag("chessboard").assertExists()
                     compose.mainClock.advanceTimeBy(100)
                     instrumentation.waitForIdleSync()
                     SystemClock.sleep(300)
@@ -101,7 +109,7 @@ class StoreScreenshotTest {
                 compose.runOnIdle { vm.suggest() }
                 compose.waitUntil(15000) { vm.hint != null && vm.busy == null }
                 capture("02-move-suggestion")
-                compose.onNodeWithText("New game").performClick()
+                openMainAction("New game")
                 compose.onNodeWithContentDescription("Computer skill level").performScrollTo().performSemanticsAction(
                     androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(7f) }
                 compose.onNode(hasText("Advanced") and hasAnyAncestor(isDialog())).performScrollTo().performClick()
@@ -109,7 +117,7 @@ class StoreScreenshotTest {
                 capture("03-difficulty")
                 compose.onNodeWithContentDescription("Close Start a new game").performClick()
                 compose.runOnIdle { vm.setTheme("#a2c7eb") }
-                compose.onNodeWithText("Theme").performClick()
+                openMainAction("Theme")
                 compose.onNodeWithText("Custom RGB").assertIsDisplayed()
                 capture("04-themes")
                 compose.onNodeWithContentDescription("Close Color theme").performClick()
