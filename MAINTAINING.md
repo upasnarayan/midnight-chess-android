@@ -33,6 +33,14 @@ Source: https://github.com/notofonts/noto-fonts/blob/main/hinted/ttf/NotoSansSym
 Expected SHA-256: `630846d528dbe4c4981370a4d0a9475a1fd1491a129bb411f8e157cdb5de13c6`.
 The generator verifies six-glyph coverage and rejects color-font tables.
 
+The launcher icon uses the same bundled knight outline and header lockup:
+bold `midnight`, regular muted `chess`, and an accent-colored period. The
+wordmark is exported from Roboto Regular/Bold as vector paths, so the launcher
+does not load another font or use device emoji. At small launcher sizes the
+knight remains the primary identifier; the full wordmark is a secondary detail.
+`scripts/generate_launcher_icon.py` reproduces the drawable from pinned Roboto
+sources and the bundled chess font. The Roboto license is bundled with notices.
+
 Repeated board reads reuse one replayed board and its finished-state result until
 the saved move list changes. Callers must treat that board as read-only. Move and
 undo animation preparation replays history once, and board-flip animation
