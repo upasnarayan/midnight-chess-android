@@ -16,7 +16,7 @@ private data class PieceShape(val path: Path, val layer: Layer, val strokeWidth:
 // Shapes are authored on a 100-unit grid and mapped to the 64-unit drawing space.
 private const val GRID_SCALE = 0.64f
 
-private fun pieceShape(path: Path, layer: Layer = Layer.BODY, strokeWidth: Float = 3f): PieceShape {
+private fun pieceShape(path: Path, layer: Layer = Layer.BODY, strokeWidth: Float = 3.5f): PieceShape {
     path.transform(Matrix().apply { setScale(GRID_SCALE, GRID_SCALE) })
     return PieceShape(path, layer, strokeWidth * GRID_SCALE)
 }
@@ -83,7 +83,7 @@ internal fun drawPieceArtwork(canvas: Canvas, piece: Piece, width: Float, height
     val shapes = checkNotNull(artwork[piece.pieceType])
     val white = piece.pieceSide == Side.WHITE
     val fill = if (white) 0xfff5f0df.toInt() else 0xff26312d.toInt()
-    val outline = if (white) 0xff4e5947.toInt() else 0xffb0bba3.toInt()
+    val outline = if (white) 0xff26312d.toInt() else 0xffd3ddc9.toInt()
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
@@ -94,15 +94,16 @@ internal fun drawPieceArtwork(canvas: Canvas, piece: Piece, width: Float, height
         canvas.translate((width - side) / 2, (height - side) / 2)
         canvas.scale(side / 64f, side / 64f)
         for (shape in shapes) {
-            if (shape.layer != Layer.DETAIL) {
-                paint.style = Paint.Style.FILL
-                paint.color = if (shape.layer == Layer.DOT) outline else fill
-                canvas.drawPath(shape.path, paint)
-            }
+            // Stroke first so the fill covers its inner half, leaving a crisp outer contour.
             if (shape.layer != Layer.DOT) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = shape.strokeWidth
                 paint.color = outline
+                canvas.drawPath(shape.path, paint)
+            }
+            if (shape.layer != Layer.DETAIL) {
+                paint.style = Paint.Style.FILL
+                paint.color = if (shape.layer == Layer.DOT) outline else fill
                 canvas.drawPath(shape.path, paint)
             }
         }
