@@ -372,10 +372,20 @@ class OfflineAppTest {
         assertEquals("$label height must not be clipped", (bounds.bottom - bounds.top).value * density,
             visible.height, density)
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(label, useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertTrue("$label text must fit without truncation", layouts.isNotEmpty() && layouts.all {
-            !it.hasVisualOverflow
+        val text = compose.onNodeWithText(label, useUnmergedTree = true)
+        text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val textBounds = text.getUnclippedBoundsInRoot()
+        val widthPx = (textBounds.right - textBounds.left).value * density
+        val heightPx = (textBounds.bottom - textBounds.top).value * density
+        // Match the existing geometry checks' one-pixel tolerance for Compose's fast text path.
+        assertTrue("$label text must fit without truncation: ${layouts.map {
+            "size=${it.size}, paragraph=${it.multiParagraph.width}x${it.multiParagraph.height}, lines=${it.lineCount}"
+        }}, visible=${widthPx}x$heightPx", layouts.isNotEmpty() && layouts.all {
+            !it.multiParagraph.didExceedMaxLines && it.lineCount > 0 &&
+                it.getLineBottom(it.lineCount - 1) <= heightPx + 1 &&
+                (0 until it.lineCount).all { line ->
+                    it.getLineLeft(line) >= -1 && it.getLineRight(line) <= widthPx + 1
+                }
         })
     }
 
