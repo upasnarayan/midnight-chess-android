@@ -78,6 +78,8 @@ test on a physical 32-bit ARM device.
   text retains readable light and muted colors.
 - Training tools and move history open in dialogs, instead of pushing controls
   below the screen. Suggestion settings return to Training when closed.
+  Training's Suggest move and Reset to last good move each use a full-width
+  row, retaining readable labels and the existing confirmation flow.
   Roomy layouts show all six actions directly: **Undo | Suggest | New** above
   **Flip | History | Training**. Layouts try six actions with the legend,
   six without it, then denser branding/captures and six actions before using
