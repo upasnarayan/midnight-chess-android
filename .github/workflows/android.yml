@@ -55,13 +55,16 @@ jobs:
           test -s app/build/outputs/mapping/release/resources.txt
           python3 - <<'PY'
           from pathlib import Path
+          import re
           mapping = Path("app/build/outputs/mapping/release/mapping.txt").read_text()
           name = "io.github.upasnarayan.midnightchess.NativeStockfish"
-          block = mapping.split(f"{name} -> {name}:\n", 1)[1].split("\n\n", 1)[0]
-          assert "java.lang.String search(java.lang.String,int,boolean,int,int,int) -> search" in block
+          block = re.split(r"(?m)^[^\s#].* -> .*:$", mapping.split(f"{name} -> {name}:\n", 1)[1], maxsplit=1)[0]
+          print(block)
+          assert re.search(r"java\.lang\.String search\(java\.lang\.String,int,boolean,int,int,int\)(?::[0-9:]+)? -> search$", block, re.MULTILINE)
           print("R8 output and resource shrinking report present; exported JNI class/method names preserved.")
           PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: midnight-chess-android
           path: |
