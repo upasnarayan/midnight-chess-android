@@ -32,7 +32,8 @@ class PieceArtworkTest {
                 for (y in 0 until size) for (x in 0 until size) {
                     val a = light.getPixel(x, y)
                     val b = dark.getPixel(x, y)
-                    assertEquals("$white/$black silhouette at $size", a ushr 24, b ushr 24)
+                    // Text antialiasing adjusts edge alpha for ink luminance; glyph coverage stays the same.
+                    assertEquals("$white/$black silhouette at $size", Color.alpha(a) > 0, Color.alpha(b) > 0)
                     val coordinateGutter = y >= size * 9 / 10 || (y >= size * 2 / 3 && x >= size * 7 / 8)
                     if (coordinateGutter)
                         assertEquals("$white must leave board coordinates clear at $size ($x, $y)", 0, Color.alpha(a))

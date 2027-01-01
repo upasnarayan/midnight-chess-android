@@ -634,6 +634,7 @@ private fun GameStatus(vm: ChessViewModel) {
             animatePieceMovement(duration = 650) { reveal = it }
         } else reveal = 1f
     }
+    val visibleReveal = if (gameOver && !previouslyFinished && animations) 0f else reveal
     val hint = vm.hint?.takeIf { vm.busy == null && !gameOver }
     val san = remember(vm.state.moves, hint) { hint?.let { sanHistory(vm.state.moves + it).last() } }
     val statusText = vm.busy ?: board.resultLabel(vm.state.computer, vm.state.humanWhite)
@@ -652,11 +653,7 @@ private fun GameStatus(vm: ChessViewModel) {
         .clip(RoundedCornerShape(6.dp))
         .background(if (finished) Color(0xffadb4af) else Color.Transparent)
         .drawWithContent {
-            // Animation state is read here so reveal frames only redraw instead of recomposing the status.
-            if (finished) {
-                val visibleReveal = if (gameOver && !previouslyFinished && animations) 0f else reveal
-                clipRect(right = size.width * visibleReveal) { drawRect(background) }
-            }
+            if (finished) clipRect(right = size.width * visibleReveal) { drawRect(background) }
             drawContent()
         }
         .padding(horizontal = if (finished) 8.dp else 0.dp)

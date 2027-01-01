@@ -35,7 +35,7 @@ The generator verifies six-glyph coverage and rejects color-font tables.
 
 Repeated board reads reuse one replayed board and its finished-state result until
 the saved move list changes. Callers must treat that board as read-only. Move and
-undo animation preparation replays history once, and board-flip/result animation
+undo animation preparation replays history once, and board-flip animation
 frames update drawing layers rather than recomposing the whole screen.
 Native tests exercise cache invalidation and both-ply undo positions. A warm
 software-Canvas drawing comparison is logged with native checks; it is diagnostic
