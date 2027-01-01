@@ -5,7 +5,6 @@ import android.animation.ValueAnimator
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.database.ContentObserver
-import android.graphics.Paint
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -479,8 +478,7 @@ private fun GameHeader(showDialog: (String) -> Unit, modifier: Modifier = Modifi
             val badge = if (dense) 24.dp else 32.dp
             Box(Modifier.size(badge).background(colors.primary, RoundedCornerShape(9.dp))
                 .testTag("brand-badge").clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-                Text("\u265e", color = colors.onPrimary, fontSize = ((badge.value - 4) / LocalDensity.current.fontScale).sp,
-                    lineHeight = (badge.value / LocalDensity.current.fontScale).sp)
+                PieceDrawing(Piece.BLACK_KNIGHT, Modifier.size(badge - 4.dp))
             }
             BasicText(buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("midnight") }
@@ -995,23 +993,8 @@ private fun Legend(color: Color, label: String) {
 
 @Composable
 private fun PieceDrawing(piece: Piece, modifier: Modifier) {
-    val symbols = mapOf(PieceType.KING to "\u265a", PieceType.QUEEN to "\u265b", PieceType.ROOK to "\u265c",
-        PieceType.BISHOP to "\u265d", PieceType.KNIGHT to "\u265e", PieceType.PAWN to "\u265f")
-    val symbol = symbols[piece.pieceType] ?: return
     Canvas(modifier) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size.minDimension * .92f
-            textAlign = Paint.Align.CENTER
-            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.NORMAL)
-        }
-        val y = size.height / 2 - (paint.ascent() + paint.descent()) / 2
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = size.minDimension * .035f
-        paint.color = if (piece.pieceSide == Side.WHITE) 0xff26312d.toInt() else 0xffd3ddc9.toInt()
-        drawContext.canvas.nativeCanvas.drawText(symbol, size.width / 2, y, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = if (piece.pieceSide == Side.WHITE) 0xfff5f0df.toInt() else 0xff26312d.toInt()
-        drawContext.canvas.nativeCanvas.drawText(symbol, size.width / 2, y, paint)
+        drawPieceArtwork(drawContext.canvas.nativeCanvas, piece, size.width, size.height)
     }
 }
 

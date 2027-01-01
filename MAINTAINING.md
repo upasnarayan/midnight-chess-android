@@ -18,6 +18,11 @@ test on a physical 32-bit ARM device.
 
 ## Implementation details
 
+Chess pieces and the header knight use project-authored vector geometry from
+the web app, not Unicode glyphs or device fonts. Explicit side colors remain
+consistent even on devices whose chess symbols are rendered as color emoji.
+The same renderer covers the board, captures, moving pieces and promotion icons.
+
 - Play the computer or another person on the same device. No accounts or server.
 - Stockfish only, without an engine selector or custom weakening.
 - Default opponent: Skill Level 0, Elo limiter off, 600 ms per move. New game has
