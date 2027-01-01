@@ -26,7 +26,11 @@ class ShowcaseCaptureTest {
         instrumentation.waitForIdleSync()
     }
 
-    private fun action(label: String) = compose.onNodeWithText(label).performClick()
+    private fun action(label: String) {
+        if (compose.onAllNodesWithText(label).fetchSemanticsNodes().isEmpty())
+            compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText(label).performClick()
+    }
     private fun dialog(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
     private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))
     private fun move(from: String, to: String) {
@@ -112,6 +116,14 @@ class ShowcaseCaptureTest {
                 dialog("Advanced").performScrollTo().performClick()
                 field("Search time (100 to 5000 ms)").performScrollTo().performTextReplacement("600")
                 field("Depth limit (1 to 64 plies)").performScrollTo().performTextReplacement("12")
+            }
+            "10-themes" -> {
+                action("Theme")
+                dialog("Blue").performClick()
+                hold(.8)
+                dialog("Custom RGB").performClick()
+                compose.onNodeWithContentDescription("Red color").performScrollTo()
+                    .performSemanticsAction(SemanticsActions.SetProgress) { it(64f) }
             }
             else -> error("Unknown showcase stage: $stage")
         }
