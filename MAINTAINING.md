@@ -93,6 +93,11 @@ test on a physical 32-bit ARM device.
   overflow contains only Theme and About. Move history contains
   the move list and PGN export, not the board legend. When measured labels cannot fit on one line, the bar
   wraps into Undo/Suggest above New/⋮ instead of shrinking the board or text.
+  Exceptionally narrow windows whose three-column labels cannot fit may instead
+  show all six actions in three two-column rows, but only when measured labels
+  and the entire control stack fit. Normal portrait/landscape grids retain
+  priority; extra height alone never selects two columns. This grid keeps
+  Theme/About in a header overflow menu without duplicating game actions.
   The mode depends on window dimensions and font scale, not current captures.
   On exceptionally short windows or large fonts, content scrolls rather than
   shrinking the portrait board or user text.
@@ -198,6 +203,12 @@ or runtime. Initial dependency and SDK installation still needs internet access.
 Model provenance and the source release checksum are recorded in `licenses/NOTICE.txt`.
 
 GitHub Actions runs JVM tests, lint, both ABI builds, and emulator tests.
+Native layout tests exercise the measured candidate height boundaries and an
+exceptionally narrow 196x800dp window. A separate 360x800dp check at 200% system
+text size requires every action and Theme/About to remain reachable and
+unclipped. It dismisses the Theme/About popup and checks that all six game
+actions are displayed before capturing the main screen. The existing eight
+visual profiles remain unchanged.
 The build artifact contains a debug-signed APK for device testing, an **unsigned**
 release AAB, and reports. The debug APK is not a production Play Store release.
 No production signing credentials are present in this repository.
