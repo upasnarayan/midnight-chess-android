@@ -52,17 +52,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (releaseSmoke) {
-                signingConfig = signingConfigs.getByName("debug")
-                proguardFiles("release-smoke-app-proguard.pro")
-                testProguardFiles("release-smoke-proguard.pro")
-            }
+            if (releaseSmoke) signingConfig = signingConfigs.getByName("debug")
             // Release signing is intentionally supplied by the owner, never committed.
         }
-    }
-    if (releaseSmoke) {
-        testBuildType = "release"
-        sourceSets["androidTest"].java.setSrcDirs(listOf("src/releaseSmoke/java"))
     }
     packaging {
         jniLibs.useLegacyPackaging = false

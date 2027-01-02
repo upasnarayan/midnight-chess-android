@@ -257,22 +257,20 @@ ABIs, the JNI class mapping, the final DEX native method signature and matching
 exported ELF symbols, and archives R8 mapping/shrinking reports for diagnosis.
 `scripts/verify_release_jni.py` uses the SDK's `dexdump` and NDK's `llvm-nm`;
 unchanged native methods need not appear in R8's mapping.
-It also runs a black-box release test that launches the real activity, plays a
-move against Stockfish and closes/relaunches the activity to restore the save:
+It also runs an independent black-box release test that launches the real app,
+plays a move against Stockfish, force-stops the app process and restores the save:
 
 ```bash
-./gradlew connectedReleaseAndroidTest -PreleaseSmoke=true -Pandroid.injected.build.abi=x86_64
+./gradlew :release-smoke:connectedReleaseAndroidTest -PreleaseSmoke=true -Pandroid.injected.build.abi=x86_64
 ```
 
-`releaseSmoke` selects only those black-box instrumentation sources (no direct
-references to app classes that could keep otherwise removable code) and opts
-into **debug signing**, not a debuggable build. Never publish that test APK;
+`releaseSmoke` includes the `release-smoke` test module and opts the app into
+**debug signing**, not a debuggable build. Its self-instrumented test APK runs in
+a separate process and uses Android accessibility, with no app-code dependency
+or extra app keep rules. This avoids sharing test-framework dependencies that
+R8 can remove/rename in the production app. The test clears only the emulator's
+installed app data before playing. Never publish that test APK;
 normal `bundleRelease` remains unsigned for the owner's release signing.
-The test APK alone suppresses two absent optional Error Prone annotations used
-by AndroidX Test; the app's R8 configuration does not suppress missing classes.
-Only the smoke build keeps `androidx.tracing.Trace`'s public static methods for
-AndroidJUnitRunner's separately compiled calls. Normal release bundles do not
-include that instrumentation-only keep rule.
 Before publishing, also test the signed release on physical ARMv7/ARM64 devices,
 including cold start, existing saves/settings, training, undo, promotion and PGN
 sharing. Retain `mapping.txt` with each released version for crash deobfuscation.
