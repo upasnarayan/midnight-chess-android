@@ -242,6 +242,40 @@ The build artifact contains a debug-signed APK for device testing, an **unsigned
 release AAB, and reports. The debug APK is not a production Play Store release.
 No production signing credentials are present in this repository.
 
+### Optimized releases
+
+Version 1.0.1 (code 19) enables R8 code optimization and resource shrinking.
+The release uses `proguard-android-optimize.txt` plus a narrow rule preserving
+`NativeStockfish.search`, whose exact JNI name is exported by `bridge.cpp`.
+There are no application-wide keep rules; Compose, lifecycle and serialization
+use their libraries' consumer rules. Native Stockfish is still compiled with
+`-O3`; R8 does not optimize C++ or its embedded model. Measure size, startup,
+memory and frame times rather than assuming a particular improvement.
+
+CI builds the actual unsigned optimized release AAB, verifies all three native
+ABIs, the JNI class mapping, the final DEX native method signature and matching
+exported ELF symbols, and archives R8 mapping/shrinking reports for diagnosis.
+`scripts/verify_release_jni.py` uses the SDK's `dexdump` and NDK's `llvm-nm`;
+unchanged native methods need not appear in R8's mapping.
+It also runs an independent black-box release test that launches the real app,
+plays a move against Stockfish, force-stops the app process and restores the save:
+
+```bash
+./gradlew :release-smoke:connectedReleaseAndroidTest -PreleaseSmoke=true -Pandroid.injected.build.abi=x86_64
+```
+
+`releaseSmoke` includes the `release-smoke` test module and opts the app into
+**debug signing**, not a debuggable build. Its self-instrumented test APK runs in
+a separate process and uses Android accessibility, with no app-code dependency
+or extra app keep rules. This avoids sharing test-framework dependencies that
+R8 can remove/rename in the production app. The test clears only the emulator's
+installed app data before playing. Never publish that test APK;
+normal `bundleRelease` remains unsigned for the owner's release signing.
+Before publishing, also test the signed release on physical ARMv7/ARM64 devices,
+including cold start, existing saves/settings, training, undo, promotion and PGN
+sharing. Retain `mapping.txt` with each released version for crash deobfuscation.
+This prepares a future release only; it does not change the 1.0.0 bundle in review.
+
 ## Google Play
 
 Application ID: `io.github.upasnarayan.midnightchess`. Choose the permanent ID

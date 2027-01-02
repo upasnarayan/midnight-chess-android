@@ -14,4 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "MidnightChess"
 include(":app", ":rules")
+if (providers.gradleProperty("releaseSmoke").orNull == "true") include(":release-smoke")
 
