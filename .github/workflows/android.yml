@@ -60,9 +60,9 @@ jobs:
           name = "io.github.upasnarayan.midnightchess.NativeStockfish"
           block = re.split(r"(?m)^[^\s#].* -> .*:$", mapping.split(f"{name} -> {name}:\n", 1)[1], maxsplit=1)[0]
           print(block)
-          assert re.search(r"java\.lang\.String search\(java\.lang\.String,int,boolean,int,int,int\)(?::[0-9:]+)? -> search$", block, re.MULTILINE)
-          print("R8 output and resource shrinking report present; exported JNI class/method names preserved.")
+          print("R8 output and resource shrinking report present; JNI class name preserved.")
           PY
+          python3 scripts/verify_release_jni.py app/build/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
         if: always()
         with:

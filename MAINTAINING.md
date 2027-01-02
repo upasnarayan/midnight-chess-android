@@ -253,7 +253,10 @@ use their libraries' consumer rules. Native Stockfish is still compiled with
 memory and frame times rather than assuming a particular improvement.
 
 CI builds the actual unsigned optimized release AAB, verifies all three native
-ABIs and the JNI mapping, and archives R8 mapping/shrinking reports for diagnosis.
+ABIs, the JNI class mapping, the final DEX native method signature and matching
+exported ELF symbols, and archives R8 mapping/shrinking reports for diagnosis.
+`scripts/verify_release_jni.py` uses the SDK's `dexdump` and NDK's `llvm-nm`;
+unchanged native methods need not appear in R8's mapping.
 It also runs a black-box release test that launches the real activity, plays a
 move against Stockfish and closes/relaunches the activity to restore the save:
 
@@ -265,6 +268,8 @@ move against Stockfish and closes/relaunches the activity to restore the save:
 references to app classes that could keep otherwise removable code) and opts
 into **debug signing**, not a debuggable build. Never publish that test APK;
 normal `bundleRelease` remains unsigned for the owner's release signing.
+The test APK alone suppresses two absent optional Error Prone annotations used
+by AndroidX Test; the app's R8 configuration does not suppress missing classes.
 Before publishing, also test the signed release on physical ARMv7/ARM64 devices,
 including cold start, existing saves/settings, training, undo, promotion and PGN
 sharing. Retain `mapping.txt` with each released version for crash deobfuscation.

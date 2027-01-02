@@ -52,7 +52,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (releaseSmoke) signingConfig = signingConfigs.getByName("debug")
+            if (releaseSmoke) {
+                signingConfig = signingConfigs.getByName("debug")
+                testProguardFiles("release-smoke-proguard.pro")
+            }
             // Release signing is intentionally supplied by the owner, never committed.
         }
     }
