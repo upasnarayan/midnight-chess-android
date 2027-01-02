@@ -48,10 +48,10 @@ class ReleaseOptimizationTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             assertEquals(moves, savedMoves())
-            compose.onNodeWithContentDescription(
+            compose.onAllNodesWithContentDescription(
                 "Black's last move ${moves.last().take(2)} to ${moves.last().substring(2, 4)}",
                 substring = true
-            ).assertExists()
+            ).assertCountEquals(2)
         } finally {
             scenario.close()
         }
