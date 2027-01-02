@@ -270,6 +270,9 @@ into **debug signing**, not a debuggable build. Never publish that test APK;
 normal `bundleRelease` remains unsigned for the owner's release signing.
 The test APK alone suppresses two absent optional Error Prone annotations used
 by AndroidX Test; the app's R8 configuration does not suppress missing classes.
+Only the smoke build keeps `androidx.tracing.Trace`'s public static methods for
+AndroidJUnitRunner's separately compiled calls. Normal release bundles do not
+include that instrumentation-only keep rule.
 Before publishing, also test the signed release on physical ARMv7/ARM64 devices,
 including cold start, existing saves/settings, training, undo, promotion and PGN
 sharing. Retain `mapping.txt` with each released version for crash deobfuscation.

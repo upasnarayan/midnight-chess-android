@@ -54,6 +54,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (releaseSmoke) {
                 signingConfig = signingConfigs.getByName("debug")
+                proguardFiles("release-smoke-app-proguard.pro")
                 testProguardFiles("release-smoke-proguard.pro")
             }
             // Release signing is intentionally supplied by the owner, never committed.
