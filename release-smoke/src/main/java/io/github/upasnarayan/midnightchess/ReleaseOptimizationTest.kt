@@ -1,6 +1,7 @@
 package io.github.upasnarayan.midnightchess
 
 import android.content.pm.ApplicationInfo
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -29,24 +30,32 @@ class ReleaseOptimizationTest {
             automation.rootInActiveWindow?.let(::visit)
             return result
         }
-        fun waitUntil(timeout: Long = 20000, condition: () -> Boolean) {
+        fun waitUntil(label: String, timeout: Long = 20000, condition: () -> Boolean) {
             val deadline = SystemClock.elapsedRealtime() + timeout
             while (!condition()) {
-                check(SystemClock.elapsedRealtime() < deadline) { "Release UI did not reach the expected state" }
+                check(SystemClock.elapsedRealtime() < deadline) {
+                    "Timed out waiting for $label: " +
+                        nodes().mapNotNull { it.contentDescription?.toString() }.take(12)
+                }
                 SystemClock.sleep(100)
             }
         }
         fun hasDescription(prefix: String) =
             nodes().any { it.contentDescription?.toString()?.startsWith(prefix) == true }
         fun click(description: String) {
-            waitUntil {
-                nodes().firstOrNull { it.contentDescription?.toString() == description && it.isEnabled }
-                    ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            val bounds = Rect()
+            waitUntil(description) {
+                val node = nodes().firstOrNull {
+                    it.contentDescription?.toString()?.startsWith(description) == true && it.isEnabled
+                }
+                node?.getBoundsInScreen(bounds)
+                node != null && !bounds.isEmpty
             }
+            shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
         }
         fun start() {
             check("Error" !in shell("am start -W -n $app/.MainActivity"))
-            waitUntil { hasDescription("e2, White pawn") || hasDescription("e4, White pawn") }
+            waitUntil("game startup") { hasDescription("e2, White pawn") || hasDescription("e4, White pawn") }
         }
 
         check(shell("pm clear $app").trim() == "Success")
@@ -56,7 +65,7 @@ class ReleaseOptimizationTest {
             click("e4, empty, legal destination")
             val trail = Regex("Black's last move [a-h][1-8] to [a-h][1-8]")
             var reply = ""
-            waitUntil {
+            waitUntil("Stockfish reply") {
                 reply = nodes().firstNotNullOfOrNull {
                     trail.find(it.contentDescription?.toString().orEmpty())?.value
                 }.orEmpty()
@@ -65,7 +74,7 @@ class ReleaseOptimizationTest {
             SystemClock.sleep(1000)
             shell("am force-stop $app")
             start()
-            waitUntil {
+            waitUntil("restored game and computer move trail") {
                 hasDescription("e4, White pawn") &&
                     nodes().count { reply in it.contentDescription?.toString().orEmpty() } == 2
             }
